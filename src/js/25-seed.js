@@ -109,7 +109,7 @@
     ['Bùi Khắc Hòa', 'Hòa', 'Chuyên viên', 'Lĩnh vực tài chính'],
     ['Lê Thị Nga', 'Nga', 'Chuyên viên', 'Lĩnh vực tài chính'],
     ['Nguyễn Hữu Hòa', 'Hữu Hòa', 'Chuyên viên', 'Lĩnh vực kế hoạch'],
-    ['Mùa Thị Mái', 'Mái', 'Chuyên viên', 'Lĩnh vực tài chính']
+    ['Mùa Thị Mái', 'Mái', 'Chuyên viên', 'Lĩnh vực kế hoạch']
   ];
   // Bổ sung theo Thông báo phân công nhiệm vụ ngày 27/11/2026 (thay Thông báo 279/TB-KHTC) — thêm vào máy đã có dữ liệu
   const CB_MOI = {
