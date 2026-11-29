@@ -107,8 +107,15 @@
     ['Trần Huyền Thương', 'Thương', 'Chuyên viên', 'Lĩnh vực tài chính'],
     ['Lê Anh Tuấn', 'Tuấn', 'Chuyên viên', 'Lĩnh vực tài chính'],
     ['Bùi Khắc Hòa', 'Hòa', 'Chuyên viên', 'Lĩnh vực tài chính'],
-    ['Lê Thị Nga', 'Nga', 'Chuyên viên', 'Lĩnh vực tài chính']
+    ['Lê Thị Nga', 'Nga', 'Chuyên viên', 'Lĩnh vực tài chính'],
+    ['Nguyễn Hữu Hòa', 'Hữu Hòa', 'Chuyên viên', 'Lĩnh vực kế hoạch'],
+    ['Mùa Thị Mái', 'Mái', 'Chuyên viên', 'Lĩnh vực tài chính']
   ];
+  // Bổ sung theo Thông báo phân công nhiệm vụ ngày 27/11/2026 (thay Thông báo 279/TB-KHTC) — thêm vào máy đã có dữ liệu
+  const CB_MOI = {
+    'Nguyễn Hữu Hòa': 'Tham mưu, tổng hợp kế hoạch đầu tư công của ngành; báo cáo đánh giá, giám sát đầu tư công; thu hút đầu tư. Phối hợp đ/c Thực: LCNT, hợp đồng, khối lượng hoàn thành nhiệm vụ đo đạc bản đồ, tài nguyên đất, môi trường. Phối hợp đ/c Lâm: nhiệm vụ thuê dịch vụ công nghệ số (VDBLIS, chính quyền số).',
+    'Mùa Thị Mái': 'Thực hành tiết kiệm, chống lãng phí của ngành; kiểm tra, đôn đốc, tổng hợp báo cáo tài sản công của ngành; theo dõi thực hiện kết luận kiểm toán, thanh tra, cơ quan tài chính, giám sát HĐND. Phối hợp đ/c Thực: LCNT, hợp đồng, khối lượng hoàn thành nhiệm vụ đo đạc bản đồ, tài nguyên đất, môi trường.'
+  };
   const DV = [
     ['Văn phòng Sở', 'VP Sở'], ['Chi cục Chăn nuôi, Thú y và Thủy sản', 'CC CNTY-TS'], ['Chi cục Phát triển nông thôn', 'CC PTNT'],
     ['Chi cục Thủy lợi và Tài nguyên nước', 'CC TL-TNN'], ['Chi cục Kiểm lâm', 'CC Kiểm lâm'], ['Chi cục Trồng trọt và Bảo vệ thực vật', 'CC TT-BVTV'],
@@ -152,6 +159,15 @@
       if (items.length) await S.saveMany(items, { silent: true, note: 'Nạp danh mục ban đầu: chức năng, nhiệm vụ theo ' + QD + '; cán bộ, đơn vị theo Thông báo 279/TB-KHTC' });
       await S.setCfg({ seeded: true, seededAt: A.U.nowStamp() });
       return true;
+    },
+    /* Thêm cán bộ mới chưa có (theo họ tên); mã cố định theo tên nên các máy đồng bộ không sinh bản trùng. Chạy một lần mỗi máy. */
+    async boSungCanBo() {
+      const S = A.Store, U = A.U; if (S.cfg.cbTB2711) return 0;
+      const have = new Set(S.all('canbo').map(c => U.norm(c.hoTen))), items = [];
+      CB.filter(c => CB_MOI[c[0]] && !have.has(U.norm(c[0]))).forEach(c => items.push({ c: 'canbo', rec: { id: 'cb_' + slug(c[0]), hoTen: c[0], tenGoi: c[1], chucVu: c[2], viTri: c[3], linhVuc: CB_MOI[c[0]], trangThai: 'danglam', ghiChu: 'Theo Thông báo phân công nhiệm vụ Phòng KH-TC ngày 27/11/2026' } }));
+      if (items.length) await S.saveMany(items, { silent: true, note: 'Bổ sung cán bộ theo Thông báo phân công nhiệm vụ ngày 27/11/2026' });
+      await S.setCfg({ cbTB2711: true });
+      return items.length;
     },
     async napDuAn279() {
       const S = A.Store, U = A.U, have = new Set(S.all('duan').map(d => U.norm(d.ten))); const items = []; let n = 0;
