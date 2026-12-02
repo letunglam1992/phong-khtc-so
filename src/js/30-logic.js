@@ -362,7 +362,7 @@
     find('stt', c => c === 'tt' || c === 'stt'); find('noiDung', c => c === 'noi dung');
     find('quyetDinh', c => c.startsWith('quyet dinh')); find('chuyenNguon', c => c.includes('chuyen nguon'));
     find('duToan', c => c.includes('du toan giao') || c.includes('du toan duoc giao')); find('boSung', c => /^(kp |kinh phi )?bo sung/.test(c));
-    find('thuHoi', c => c.includes('thu hoi')); find('tietKiem', c => c.includes('tiet kiem'));
+    find('thuHoi', c => c.includes('thu hoi')); find('tietKiem', c => c.includes('tiet kiem') && !c.includes('thu hoi'));   // "KP thu hồi, giữ lại tiết kiệm chi" là một cột thu hồi, không trừ hai lần
     // Biểu có cả cột "đã giải ngân (từ ngày… đến ngày…)" (phát sinh trong kỳ) và "Lũy kế giải ngân": lấy cột lũy kế
     find('tong', c => /^tong (kinh phi|kp)/.test(c)); find('giaiNgan', c => c.startsWith('luy ke') && c.includes('giai ngan')); find('giaiNgan', c => c.includes('da giai ngan'));
     find('conLai', c => c.includes('kinh phi con lai') || c === 'con lai'); find('tienDo', c => c.includes('tien do')); find('ghiChu', c => c === 'ghi chu'); find('tyLe', c => c.includes('ty le'));

@@ -217,3 +217,10 @@ test('đọc biểu: STT "3.1" bị Excel đổi thành ngày (46025) được t
   const m = L.nsGhepDong(p.items, old), i = p.items.findIndex(x => /dân di cư/.test(x.noiDung));
   assert.equal(m[i] && m[i].id, 'a');
 });
+
+test('đọc biểu: cột "KP thu hồi, giữ lại tiết kiệm chi trong năm" chỉ trừ một lần (100 - 10 = 90)', () => {
+  const rows = [['BÁO CÁO'], ['TT', 'Nội dung', 'KP chuyển nguồn', 'Dự toán giao đầu năm', 'KP bổ sung', 'Tăng', 'Giảm', 'KP thu hồi, giữ lại tiết kiệm chi trong năm', 'Tổng KP được sử dụng', 'Kinh phí đã giải ngân đến 29/11/2026', 'Còn lại'],
+    ['I', 'ĐƠN VỊ THỬ', 0, 100, 0, 0, 0, 10, 90, 50, 40], ['1', 'Kinh phí tự chủ', 0, 100, 0, 0, 0, 10, 90, 50, 40]];
+  const p = L.parseBudget(rows, null), x = p.items.find(i => i.stt === '1');
+  assert.equal(p.cols.tietKiem, undefined); assert.equal(L.nsTong(x), 90);
+});
