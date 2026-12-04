@@ -224,3 +224,14 @@ test('đọc biểu: cột "KP thu hồi, giữ lại tiết kiệm chi trong n�
   const p = L.parseBudget(rows, null), x = p.items.find(i => i.stt === '1');
   assert.equal(p.cols.tietKiem, undefined); assert.equal(L.nsTong(x), 90);
 });
+
+test('nhắc mốc: bảo lãnh, hợp đồng còn đúng 30, 15, 7 ngày hoặc hết hạn hôm nay', () => {
+  const t = NhacViec.tomTat({ hopdong: [
+    { id: 'a', so: '01', trangThai: 'dang', baoLanhTHHan: '2027-01-03', ngayKT: '2026-12-19' },
+    { id: 'b', so: '02', trangThai: 'dang', baoLanhTUHan: '2026-12-11', tamUng: 100, tamUngThuHoi: 0 },
+    { id: 'c', so: '03', trangThai: 'dang', baoLanhTHHan: '2026-12-20', ngayKT: '2026-12-04' }], ngansach: [], canbo: [], donvi: [], goithau: [] }, { today: '2026-12-04' });
+  const m = NhacViec.mocHomNay(t);
+  assert.deepEqual(m.bl.map(x => [x.ten, x.con]), [['02', 7], ['01', 30]]);
+  assert.deepEqual(m.hd.map(x => [x.ten, x.con]), [['03', 0], ['01', 15]]);
+  assert.equal(NhacViec.thuMoc(m, { today: '2026-12-04' }).soViec, 4);
+});

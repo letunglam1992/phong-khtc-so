@@ -109,6 +109,27 @@ var NhacViec = (function () {
     h += (o.url ? '<p><a href="' + esc(o.url) + '">Mở phần mềm để xem chi tiết</a></p>' : '') + '<p style="color:#667;font-size:12px">Thư gửi tự động mỗi sáng thứ Hai từ dữ liệu đã đồng bộ lên máy chủ. Số liệu chỉ đúng tới lần đồng bộ gần nhất.</p></div>';
     return { tieuDe: td, html: h, soViec: n };
   }
-  return { tomTat: tomTat, thu: thu, hdHan: hdHan, daQDThuHoi: daQDThuHoi, tachQDThuHoi: tachQDThuHoi };
+  /**
+   * Nhắc theo mốc (gửi hằng ngày nhưng chỉ khi có việc chạm mốc): bảo lãnh, hợp đồng còn đúng 30, 15, 7 ngày hoặc hết hạn hôm nay.
+   * Dùng lại kết quả tomTat (sapHet đủ lớn để gồm mốc 30). o.mocs: mảng số ngày (mặc định [30, 15, 7, 0]).
+   */
+  var MOC = [30, 15, 7, 0];
+  function mocHomNay(t, o) {
+    var mocs = (o && o.mocs) || MOC, la = function (x) { return mocs.indexOf(x.con) >= 0; };
+    return { bl: t.bl.filter(la), hd: t.hd.filter(la) };
+  }
+  function thuMoc(m, o) {
+    o = o || {};
+    var n = m.bl.length + m.hd.length;
+    var th = 'style="border:1px solid #d9d9d9;padding:6px 8px;background:#f3f5f2;text-align:left;font-size:13px"', tdS = 'style="border:1px solid #d9d9d9;padding:6px 8px;font-size:13px;vertical-align:top"';
+    var moc = function (c) { return c === 0 ? '<b style="color:#b42318">Hết hiệu lực hôm nay</b>' : c <= 7 ? '<b style="color:#b42318">Còn ' + c + ' ngày</b>' : c <= 15 ? '<b style="color:#b54708">Còn ' + c + ' ngày</b>' : 'Còn ' + c + ' ngày'; };
+    var bang = function (cols, rows) { return '<table style="border-collapse:collapse;width:100%;margin:6px 0 16px"><tr>' + cols.map(function (c) { return '<th ' + th + '>' + c + '</th>'; }).join('') + '</tr>' + rows.join('') + '</table>'; };
+    var h = '<div style="font-family:Arial,sans-serif;color:#1c2521;max-width:900px"><p>Kính gửi ' + esc(o.ten || 'anh/chị') + ',</p><p>Các bảo lãnh, hợp đồng dưới đây chạm mốc nhắc (30, 15, 7 ngày hoặc hết hạn hôm nay). Đề nghị kiểm tra, yêu cầu nhà thầu gia hạn bảo lãnh hoặc ký phụ lục gia hạn hợp đồng trước khi hết hiệu lực:</p>';
+    if (m.bl.length) h += '<h3 style="font-size:15px;margin:12px 0 4px">Bảo lãnh (' + m.bl.length + ')</h3>' + bang(['Hợp đồng', 'Loại bảo lãnh', 'Hiệu lực đến', 'Mốc', 'Cán bộ'], m.bl.map(function (x) { return '<tr><td ' + tdS + '>' + esc(x.ten) + '</td><td ' + tdS + '>' + esc(x.loai) + '</td><td ' + tdS + '>' + dd(x.han) + '</td><td ' + tdS + '>' + moc(x.con) + '</td><td ' + tdS + '>' + esc(x.cb) + '</td></tr>'; }));
+    if (m.hd.length) h += '<h3 style="font-size:15px;margin:12px 0 4px">Thời hạn hợp đồng (' + m.hd.length + ')</h3>' + bang(['Hợp đồng', 'Nhà thầu', 'Thời hạn', 'Mốc', 'Cán bộ'], m.hd.map(function (x) { return '<tr><td ' + tdS + '>' + esc(x.ten) + '</td><td ' + tdS + '>' + esc(x.nhaThau) + '</td><td ' + tdS + '>' + dd(x.han) + '</td><td ' + tdS + '>' + moc(x.con) + '</td><td ' + tdS + '>' + esc(x.cb) + '</td></tr>'; }));
+    h += (o.url ? '<p><a href="' + esc(o.url) + '">Mở phần mềm để xem chi tiết</a></p>' : '') + '<p style="color:#667;font-size:12px">Thư gửi tự động khoảng 7 giờ sáng, chỉ vào ngày có việc chạm mốc.</p></div>';
+    return { tieuDe: 'Nhắc mốc ' + dd(o.today || '') + ': ' + m.bl.length + ' bảo lãnh, ' + m.hd.length + ' hợp đồng', html: h, soViec: n };
+  }
+  return { tomTat: tomTat, thu: thu, mocHomNay: mocHomNay, thuMoc: thuMoc, MOC: MOC, hdHan: hdHan, daQDThuHoi: daQDThuHoi, tachQDThuHoi: tachQDThuHoi };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NhacViec;

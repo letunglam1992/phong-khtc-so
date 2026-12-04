@@ -228,8 +228,18 @@
       UI.bars({ cats: pts.map(p => U.fmtDate(p.d).slice(0, 5)), fmt: ty, labels: pts.length <= 14, series: [{ name: 'Lũy kế giải ngân', color: P.acc, vals: pts.map(p => p.v) }], label: 'Lũy kế giải ngân theo mốc' }) +
       '<div class="tbl-wrap mt"><table class="tbl"><thead><tr><th>Ngày số liệu</th><th class="num">Lũy kế giải ngân</th><th class="num">Tăng so với mốc trước</th><th>Tỷ lệ</th><th class="num">Số dòng cập nhật</th><th>Nguồn</th></tr></thead><tbody>' +
       pts.slice().reverse().map((p, i, arr) => { const prev = arr[i + 1]; return '<tr><td>' + U.fmtDate(p.d) + '</td><td class="num">' + U.fmtMoney(p.v) + '</td><td class="num">' + (prev ? U.fmtMoney(p.v - prev.v) : '—') + '</td><td style="min-width:120px">' + UI.pbar(U.pct(p.v, tong) || 0) + '</td><td class="num">' + p.n + '</td><td class="small">' + e(p.nguon) + '</td></tr>'; }).join('') + '</tbody></table></div></div></div>';
+    // Dòng có lũy kế giải ngân giảm giữa hai mốc liền nhau: cần đơn vị giải trình
+    const giam = L.gnGiam(y, { dv: Sel.dv });
+    if (giam.length) h += '<div class="card mt"><div class="card-h"><h3>Lũy kế giải ngân giảm so với mốc trước (' + giam.length + ' lượt, giảm ' + U.fmtMoney(U.sum(giam, g => g.giam)) + ' đồng)</h3><div class="sub">Số kỳ sau thấp hơn kỳ trước: đề nghị đơn vị giải trình (điều chỉnh số liệu, hoàn trả, chuyển nội dung chi hoặc ghi nhầm)</div></div><div class="card-b"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nội dung</th><th>Đơn vị</th><th>Từ mốc</th><th>Đến mốc</th><th class="num">Lũy kế trước</th><th class="num">Lũy kế sau</th><th class="num">Giảm</th></tr></thead><tbody>' +
+      giam.map(g => '<tr><td class="wrap" style="min-width:240px"><a href="#" data-open="ngansach:' + e(g.r.id) + '">' + e((g.r.stt ? g.r.stt + ' ' : '') + (g.r.noiDung || '')) + '</a></td><td>' + e(Sc.refName('donvi', g.r.donViId) || '') + '</td><td>' + U.fmtDate(g.tu) + '</td><td>' + U.fmtDate(g.den) + '</td><td class="num">' + U.fmtMoney(g.truoc) + '</td><td class="num">' + U.fmtMoney(g.sau) + '</td><td class="num lech">−' + U.fmtMoney(g.giam) + '</td></tr>').join('') +
+      '</tbody></table></div><div class="gap mt"><button class="btn sm" data-giam-xls>' + ic('download', 15) + 'Xuất Excel để gửi đơn vị giải trình</button></div></div></div>';
     box.innerHTML = h;
     $('[data-gdv]', box).onchange = x => { Sel.dv = x.target.value; A.render(); };
+    $$('[data-open]', box).forEach(a => a.onclick = x => { x.preventDefault(); const [c, id] = a.dataset.open.split(':'); A.open(c, id); });
+    const gx = $('[data-giam-xls]', box);
+    if (gx) gx.onclick = () => UI.xlsx('giai-ngan-giam-' + UI.stamp() + '.xlsx', [{ name: 'Giai ngan giam', fmt: '#,##0', widths: [6, 60, 26, 12, 12, 18, 18, 18, 30],
+      aoa: [['NỘI DUNG CÓ LŨY KẾ GIẢI NGÂN GIẢM SO VỚI KỲ TRƯỚC NĂM ' + y], [], ['STT', 'Nội dung', 'Đơn vị', 'Từ mốc', 'Đến mốc', 'Lũy kế trước (đồng)', 'Lũy kế sau (đồng)', 'Giảm (đồng)', 'Giải trình của đơn vị']]
+        .concat(giam.map((g, i) => [i + 1, (g.r.stt ? g.r.stt + ' ' : '') + (g.r.noiDung || ''), Sc.refName('donvi', g.r.donViId) || '', U.fmtDate(g.tu), U.fmtDate(g.den), g.truoc, g.sau, g.giam, ''])) }]);
   }
 
   A.gnPane = (tab, box, y, Sel, ctx) => { if (tab === 'tq') tongQuan(box, y, Sel, ctx); else if (tab === 'cn') capNhat(box, y, Sel, ctx); else if (tab === 'kb') A.gnKichBan(box, y, Sel); else if (tab === 'ss') A.gnSoSanh(box, y, Sel); else if (tab === 'dc') A.gnDoiChieu(box, y, Sel); else lichSu(box, y, Sel); };

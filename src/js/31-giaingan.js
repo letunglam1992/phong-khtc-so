@@ -41,6 +41,17 @@
     return out.sort((a, b) => a.ngay === b.ngay ? 0 : a.ngay < b.ngay ? 1 : -1);
   };
 
+  // Dòng chi tiết có số lũy kế giải ngân GIẢM giữa hai mốc liền nhau trong năm (biểu kỳ sau thấp hơn kỳ trước):
+  // thường do đơn vị điều chỉnh, ghi nhầm cột, hoàn trả, hoặc chuyển nội dung chi — cần đơn vị giải trình. Mới nhất trước.
+  L.gnGiam = (y, f) => {
+    const out = [];
+    L.gnLeaves(y, f || {}).forEach(n => {
+      const h = L.gnHistOf(n.r).filter(x => +x.ngay.slice(0, 4) === y);
+      for (let i = 1; i < h.length; i++) { const d = U.num(h[i].giaiNgan) - U.num(h[i - 1].giaiNgan); if (d < -0.5) out.push({ r: n.r, tu: h[i - 1].ngay, den: h[i].ngay, truoc: U.num(h[i - 1].giaiNgan), sau: U.num(h[i].giaiNgan), giam: -d }); }
+    });
+    return out.sort((a, b) => a.den === b.den ? b.giam - a.giam : a.den < b.den ? 1 : -1);
+  };
+
   Sc.C.ngansach.normalize = r => {
     const old = r.id ? S.get('ngansach', r.id) : null;
     if (!old) { if (U.num(r.giaiNgan)) r.gnHist = L.gnPush([], U.isISO(r.ngayGN) ? r.ngayGN : U.today(), r.giaiNgan, 'tay'); return; }

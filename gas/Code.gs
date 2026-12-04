@@ -245,6 +245,7 @@ function saoLuuHangNgay() { Logger.log(JSON.stringify(saoLuu_('tự động')));
 // Script Property NHAC_VIEC: { on, emails: 'a@x, b@y', guiCanBo, sapHet, gnLech, mucTieu: {nam:[12]}, url, coQuan }
 function nhacViecCfg_() { try { return JSON.parse(props_().getProperty('NHAC_VIEC') || '{}'); } catch (e) { return {}; } }
 function dangBatNhacViec_() { return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'nhacViecThuHai'; }); }
+function dangBatNhacMoc_() { return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'nhacMocHangNgay'; }); }
 function caiNhacViec_(req) {
   var c = nhacViecCfg_();
   ['emails', 'url', 'coQuan'].forEach(function (k) { if (req[k] !== undefined) c[k] = String(req[k] || '').slice(0, 1000); });
@@ -253,12 +254,14 @@ function caiNhacViec_(req) {
   if (req.gnLech !== undefined) c.gnLech = Math.max(1, Math.min(100, Number(req.gnLech) || 20));
   if (req.mucTieu !== undefined) c.mucTieu = req.mucTieu || {};
   c.on = !!req.on;
+  if (req.nhacMoc !== undefined) c.nhacMoc = !!req.nhacMoc; else if (c.nhacMoc === undefined) c.nhacMoc = true;
   props_().setProperty('NHAC_VIEC', JSON.stringify(c));
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'nhacViecThuHai') ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'nhacViecThuHai' || t.getHandlerFunction() === 'nhacMocHangNgay') ScriptApp.deleteTrigger(t); });
   if (c.on) ScriptApp.newTrigger('nhacViecThuHai').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(7).create();
-  return { ok: true, msg: c.on ? 'Đã bật gửi email nhắc việc khoảng 7–8 giờ sáng thứ Hai hằng tuần.' : 'Đã tắt email nhắc việc.', state: trangThaiNhacViec_() };
+  if (c.on && c.nhacMoc) ScriptApp.newTrigger('nhacMocHangNgay').timeBased().everyDays(1).atHour(7).create();
+  return { ok: true, msg: c.on ? 'Đã bật gửi email nhắc việc khoảng 7–8 giờ sáng thứ Hai hằng tuần' + (c.nhacMoc ? '; nhắc bảo lãnh, hợp đồng khi còn 30, 15, 7 ngày hoặc hết hạn (gửi trong ngày chạm mốc).' : '.') : 'Đã tắt email nhắc việc.', state: trangThaiNhacViec_() };
 }
-function trangThaiNhacViec_() { var c = nhacViecCfg_(); return { on: dangBatNhacViec_(), emails: c.emails || '', guiCanBo: !!c.guiCanBo, sapHet: c.sapHet || 30, gnLech: c.gnLech || 20, lanGui: props_().getProperty('NHAC_VIEC_LAN_GUI') || '', ketQua: props_().getProperty('NHAC_VIEC_KET_QUA') || '' }; }
+function trangThaiNhacViec_() { var c = nhacViecCfg_(); return { on: dangBatNhacViec_(), emails: c.emails || '', guiCanBo: !!c.guiCanBo, sapHet: c.sapHet || 30, gnLech: c.gnLech || 20, nhacMoc: c.nhacMoc !== false && dangBatNhacMoc_(), lanGui: props_().getProperty('NHAC_VIEC_LAN_GUI') || '', ketQua: props_().getProperty('NHAC_VIEC_KET_QUA') || '' }; }
 function hopThu_(s) { return String(s || '').split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }); }
 /** Gửi bản tin. thu: chỉ gửi tới danh sách địa chỉ chung (dùng cho "Gửi thử"). Trả về { ok, gui: [địa chỉ], boQua } */
 function guiNhacViec_(chiChung) {
@@ -280,6 +283,23 @@ function guiNhacViec_(chiChung) {
 }
 /** Trigger sáng thứ Hai. */
 function nhacViecThuHai() { Logger.log(JSON.stringify(guiNhacViec_(false))); }
+/** Nhắc theo mốc 30, 15, 7 ngày, hết hạn hôm nay (bảo lãnh, thời hạn hợp đồng); chỉ gửi khi có việc chạm mốc. Trigger hằng ngày 7 giờ. */
+function guiNhacMoc_(today) {
+  var c = nhacViecCfg_(), kho = docKho_(), data = {};
+  ['hopdong', 'goithau', 'ngansach', 'canbo', 'donvi'].forEach(function (k) { data[k] = Object.keys(kho.recs[k] || {}).map(function (id) { return kho.recs[k][id].v; }); });
+  today = today || Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd');
+  var o = { today: today, sapHet: Math.max(30, c.sapHet || 30), gnLech: c.gnLech || 20, mucTieu: c.mucTieu || {} }, gui = [], loi = [];
+  var mot = function (den, ten, cbId) {
+    var m = NhacViec.mocHomNay(NhacViec.tomTat(data, Object.assign({}, o, { canBoId: cbId || '' }))), th = NhacViec.thuMoc(m, { ten: ten, today: today, url: c.url });
+    if (!th.soViec) return;
+    try { MailApp.sendEmail({ to: den, subject: '[KH-TC số] ' + th.tieuDe, htmlBody: th.html, name: 'Phòng KH-TC số' }); gui.push(den); } catch (e) { loi.push(den + ': ' + (e && e.message || e)); }
+  };
+  var chung = hopThu_(c.emails);
+  if (chung.length) mot(chung.join(','), 'anh/chị', '');
+  if (c.guiCanBo) data.canbo.forEach(function (cb) { var m = hopThu_(cb.email)[0]; if (m && cb.trangThai !== 'nghi' && chung.indexOf(m) < 0) mot(m, cb.hoTen, cb.id); });
+  return { ok: !loi.length, gui: gui, msg: (gui.length ? 'Đã gửi ' + gui.length + ' thư nhắc mốc' : 'Hôm nay không có việc chạm mốc') + (loi.length ? '; lỗi: ' + loi.join(' | ') : '') };
+}
+function nhacMocHangNgay() { Logger.log(JSON.stringify(guiNhacMoc_())); }
 
 /* ======================= 2. Văn bản đến ======================= */
 // Trạng thái: cho_doc (đã nhận, chưa đọc) | cho_duyet (đã đọc, chờ cán bộ duyệt) | loi | da_xu_ly | bo_qua
@@ -641,7 +661,28 @@ var NhacViec = (function () {
     h += (o.url ? '<p><a href="' + esc(o.url) + '">Mở phần mềm để xem chi tiết</a></p>' : '') + '<p style="color:#667;font-size:12px">Thư gửi tự động mỗi sáng thứ Hai từ dữ liệu đã đồng bộ lên máy chủ. Số liệu chỉ đúng tới lần đồng bộ gần nhất.</p></div>';
     return { tieuDe: td, html: h, soViec: n };
   }
-  return { tomTat: tomTat, thu: thu, hdHan: hdHan, daQDThuHoi: daQDThuHoi, tachQDThuHoi: tachQDThuHoi };
+  /**
+   * Nhắc theo mốc (gửi hằng ngày nhưng chỉ khi có việc chạm mốc): bảo lãnh, hợp đồng còn đúng 30, 15, 7 ngày hoặc hết hạn hôm nay.
+   * Dùng lại kết quả tomTat (sapHet đủ lớn để gồm mốc 30). o.mocs: mảng số ngày (mặc định [30, 15, 7, 0]).
+   */
+  var MOC = [30, 15, 7, 0];
+  function mocHomNay(t, o) {
+    var mocs = (o && o.mocs) || MOC, la = function (x) { return mocs.indexOf(x.con) >= 0; };
+    return { bl: t.bl.filter(la), hd: t.hd.filter(la) };
+  }
+  function thuMoc(m, o) {
+    o = o || {};
+    var n = m.bl.length + m.hd.length;
+    var th = 'style="border:1px solid #d9d9d9;padding:6px 8px;background:#f3f5f2;text-align:left;font-size:13px"', tdS = 'style="border:1px solid #d9d9d9;padding:6px 8px;font-size:13px;vertical-align:top"';
+    var moc = function (c) { return c === 0 ? '<b style="color:#b42318">Hết hiệu lực hôm nay</b>' : c <= 7 ? '<b style="color:#b42318">Còn ' + c + ' ngày</b>' : c <= 15 ? '<b style="color:#b54708">Còn ' + c + ' ngày</b>' : 'Còn ' + c + ' ngày'; };
+    var bang = function (cols, rows) { return '<table style="border-collapse:collapse;width:100%;margin:6px 0 16px"><tr>' + cols.map(function (c) { return '<th ' + th + '>' + c + '</th>'; }).join('') + '</tr>' + rows.join('') + '</table>'; };
+    var h = '<div style="font-family:Arial,sans-serif;color:#1c2521;max-width:900px"><p>Kính gửi ' + esc(o.ten || 'anh/chị') + ',</p><p>Các bảo lãnh, hợp đồng dưới đây chạm mốc nhắc (30, 15, 7 ngày hoặc hết hạn hôm nay). Đề nghị kiểm tra, yêu cầu nhà thầu gia hạn bảo lãnh hoặc ký phụ lục gia hạn hợp đồng trước khi hết hiệu lực:</p>';
+    if (m.bl.length) h += '<h3 style="font-size:15px;margin:12px 0 4px">Bảo lãnh (' + m.bl.length + ')</h3>' + bang(['Hợp đồng', 'Loại bảo lãnh', 'Hiệu lực đến', 'Mốc', 'Cán bộ'], m.bl.map(function (x) { return '<tr><td ' + tdS + '>' + esc(x.ten) + '</td><td ' + tdS + '>' + esc(x.loai) + '</td><td ' + tdS + '>' + dd(x.han) + '</td><td ' + tdS + '>' + moc(x.con) + '</td><td ' + tdS + '>' + esc(x.cb) + '</td></tr>'; }));
+    if (m.hd.length) h += '<h3 style="font-size:15px;margin:12px 0 4px">Thời hạn hợp đồng (' + m.hd.length + ')</h3>' + bang(['Hợp đồng', 'Nhà thầu', 'Thời hạn', 'Mốc', 'Cán bộ'], m.hd.map(function (x) { return '<tr><td ' + tdS + '>' + esc(x.ten) + '</td><td ' + tdS + '>' + esc(x.nhaThau) + '</td><td ' + tdS + '>' + dd(x.han) + '</td><td ' + tdS + '>' + moc(x.con) + '</td><td ' + tdS + '>' + esc(x.cb) + '</td></tr>'; }));
+    h += (o.url ? '<p><a href="' + esc(o.url) + '">Mở phần mềm để xem chi tiết</a></p>' : '') + '<p style="color:#667;font-size:12px">Thư gửi tự động khoảng 7 giờ sáng, chỉ vào ngày có việc chạm mốc.</p></div>';
+    return { tieuDe: 'Nhắc mốc ' + dd(o.today || '') + ': ' + m.bl.length + ' bảo lãnh, ' + m.hd.length + ' hợp đồng', html: h, soViec: n };
+  }
+  return { tomTat: tomTat, thu: thu, mocHomNay: mocHomNay, thuMoc: thuMoc, MOC: MOC, hdHan: hdHan, daQDThuHoi: daQDThuHoi, tachQDThuHoi: tachQDThuHoi };
 })();
 // @@END nhac-viec
 // @@BEGIN ai-tien-ich
