@@ -232,4 +232,29 @@
     const tabs = $('.tabs', root);
     if (tabs) { const b = document.createElement('button'); b.setAttribute('role', 'tab'); b.dataset.t = 'tq'; b.textContent = 'Tổng quan'; b.onclick = () => { T.t = 'tq'; A.render(); }; tabs.prepend(b); }
   };
+
+  /* Chuẩn hóa tên nhà thầu: gộp các cách viết khác nhau của cùng một nhà thầu (gói thầu, hợp đồng) về một tên */
+  A.chuanHoaNhaThau = () => {
+    const nhom = L.ntNhom();
+    if (!nhom.length) return UI.toast('Không thấy nhà thầu nào có nhiều cách viết khác nhau.', 'ok');
+    const m = UI.modal({
+      title: 'Chuẩn hóa tên nhà thầu', size: 'lg',
+      body: '<p>Phần mềm tìm thấy <b>' + nhom.length + '</b> nhà thầu được ghi theo nhiều cách khác nhau (so khớp bỏ dấu, bỏ "Công ty", "TNHH", "Cổ phần"… hoặc trùng mã số thuế ghi ở hợp đồng). Chọn tên chuẩn cho từng nhà thầu, có thể sửa lại; bỏ chọn nhóm không phải cùng một nhà thầu. Chỉ đổi ô "Nhà thầu" của gói thầu, hợp đồng; sau khi áp dụng có nút Hoàn tác.</p>' +
+        nhom.map((g, i) => '<div class="card mb" data-ng="' + i + '"><div class="card-b"><label class="check"><input type="checkbox" data-on checked>Gộp ' + g.tong + ' bản ghi' + (g.mst ? ' · MST ' + e(g.mst) : '') + '</label>' +
+          '<div class="mt">' + g.ten.map((t, j) => '<label class="check" style="margin:2px 4px 2px 0"><input type="radio" name="ng' + i + '" value="' + j + '"' + (j === 0 ? ' checked' : '') + '>' + e(t.ten) + ' <span class="muted">(' + t.n + ')</span></label>').join('') + '</div>' +
+          '<div class="fld mt"><label for="ngt' + i + '">Tên chuẩn</label><input class="inp" id="ngt' + i + '" data-ten value="' + e(g.ten[0].ten) + '"></div></div></div>').join(''),
+      buttons: [{ label: 'Đóng', on: a => a.close() }, 'sp', { label: 'Áp dụng', cls: 'primary', icon: 'check', on: async a => {
+        const items = [];
+        nhom.forEach((g, i) => {
+          const box = $('[data-ng="' + i + '"]', m.body); if (!$('[data-on]', box).checked) return;
+          const ten = $('[data-ten]', box).value.trim(); if (!ten) return;
+          g.ten.forEach(t => { if (t.ten === ten) return; t.refs.forEach(([c, id]) => { const r = S.get(c, id); if (r) items.push({ c, rec: Object.assign({}, r, { nhaThau: ten }) }); }); });
+        });
+        if (!items.length) return UI.toast('Không có thay đổi.', 'ok');
+        const cu = items.map(x => ({ c: x.c, rec: Object.assign({}, S.get(x.c, x.rec.id)) }));
+        try { await S.saveMany(items, { note: 'Chuẩn hóa tên nhà thầu (' + items.length + ' bản ghi)' }); UI.toast('Đã chuẩn hóa tên nhà thầu cho ' + items.length + ' bản ghi.', 'ok', { label: 'Hoàn tác', fn: async () => { try { await S.saveMany(cu.map(x => ({ c: x.c, rec: Object.assign({}, S.get(x.c, x.rec.id), { nhaThau: x.rec.nhaThau }) })), { note: 'Hoàn tác chuẩn hóa tên nhà thầu' }); A.render(); } catch (er) { UI.fail(er); } } }); a.close(true); A.render(); } catch (x) { UI.fail(x); }
+      } }]
+    });
+    UI.on(m.body, 'change', 'input[type=radio]', r => { const box = r.closest('[data-ng]'), g = nhom[+box.dataset.ng]; $('[data-ten]', box).value = g.ten[+r.value].ten; });
+  };
 })(App);

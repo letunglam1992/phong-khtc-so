@@ -808,6 +808,7 @@
     UI.toast('Đã xuất báo cáo kết quả LCNT (' + coKQ.length + ' gói có kết quả).', 'ok');
   };
 
+  const NT_BTN = '<button class="btn" data-ntch title="Gộp các cách viết khác nhau của cùng một nhà thầu">' + ic('spark', 16) + 'Chuẩn hóa nhà thầu</button>';
   A.views.dauthau = {
     title: 'Mua sắm, đấu thầu và hợp đồng', sub: 'Nhu cầu mua sắm, kế hoạch lựa chọn nhà thầu, gói thầu, hợp đồng, tạm ứng, thanh toán, nghiệm thu, thanh lý',
     render(root, p) {
@@ -822,7 +823,7 @@
       UI.on(root, 'keydown', '.kpi[data-kpi]', (el, x) => { if (x.key === 'Enter' || x.key === ' ') { x.preventDefault(); moThe(el); } });
       const pane = $('[data-pane]', root);
       if (T.t === 'gt') UI.listView(pane, {
-        key: 'goithau', coll: 'goithau', rows: () => S.all('goithau'), addLabel: 'Thêm gói thầu', groups: A.dtNhom && A.dtNhom.goithau, groupDefault: 'kh',
+        key: 'goithau', coll: 'goithau', extra: [NT_BTN], rows: () => S.all('goithau'), addLabel: 'Thêm gói thầu', groups: A.dtNhom && A.dtNhom.goithau, groupDefault: 'kh',
         empty: { t: 'Chưa có gói thầu, nhu cầu mua sắm nào', p: 'Theo dõi từ khi phát sinh nhu cầu, duyệt dự toán, duyệt kế hoạch lựa chọn nhà thầu đến khi ký hợp đồng.' },
         filters: [
           { k: 'tt', label: 'Tình trạng', opts: () => [['quahan', 'Quá hạn lựa chọn nhà thầu'], ['chuatc', 'Chưa tổ chức lựa chọn nhà thầu']].concat(A.OPT.ttGT), test: (r, v) => v === 'quahan' ? !!L.gt(r).over : v === 'chuatc' ? ['nhucau', 'dutoan', 'khlcnt'].includes(r.trangThai || 'nhucau') : (r.trangThai || 'nhucau') === v },
@@ -848,7 +849,7 @@
         foot: rs => '<tr><td>Cộng ' + rs.length + ' gói</td><td class="num">' + U.fmtMoney(U.sum(rs, g => g.giaGoiThau)) + '</td><td colspan="5"></td></tr>'
       });
       else UI.listView(pane, {
-        key: 'hopdong', coll: 'hopdong', rows: () => S.all('hopdong'), addLabel: 'Thêm hợp đồng', groups: A.dtNhom && A.dtNhom.hopdong, groupDefault: 'kh',
+        key: 'hopdong', coll: 'hopdong', extra: [NT_BTN], rows: () => S.all('hopdong'), addLabel: 'Thêm hợp đồng', groups: A.dtNhom && A.dtNhom.hopdong, groupDefault: 'kh',
         empty: { t: 'Chưa có hợp đồng nào', p: 'Thêm hợp đồng trực tiếp hoặc tạo từ gói thầu đã có kết quả lựa chọn nhà thầu.' },
         filters: [
           { k: 'tt', label: 'Tình trạng', opts: () => [['quahan', 'Quá hạn hợp đồng'], ['saphet', 'Sắp hết hạn'], ['chuatl', 'Nghiệm thu, chưa thanh lý'], ['baolanh', 'Bảo lãnh sắp, đã hết hiệu lực'], ['tamung', 'Còn tạm ứng chưa thu hồi']].concat(A.OPT.ttHD), test: (r, v) => { const x = L.hd(r); return v === 'quahan' ? !!x.over : v === 'saphet' ? !!x.near : v === 'chuatl' ? !!x.chuaThanhLy : v === 'baolanh' ? x.canhBao.some(c => /Bảo/.test(c.t)) : v === 'tamung' ? x.tamUngCon > 0.5 : (r.trangThai || 'dang') === v; } },
@@ -871,6 +872,7 @@
         onRow: h => A.open('hopdong', h.id),
         foot: rs => '<tr><td colspan="2">Cộng ' + rs.length + ' hợp đồng</td><td class="num">' + U.fmtMoney(U.sum(rs, h => L.hdGiaTri(h))) + '</td><td class="num">' + U.fmtMoney(U.sum(rs, h => L.hd(h).thanhToan)) + '</td><td colspan="3"></td></tr>'
       });
+      UI.on(pane, 'click', '[data-ntch]', () => A.chuanHoaNhaThau());
     }
   };
 })(App);

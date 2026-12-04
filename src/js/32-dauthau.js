@@ -102,7 +102,7 @@
 
 /* Tính thời hạn hoàn thành hợp đồng từ ngày bắt đầu và thời gian thực hiện ("30 ngày", "6 tháng", "1 năm", "30") */
 (function (A) {
-  const U = A.U, L = A.L;
+  const U = A.U, L = A.L, S = A.Store;
   // caNgayDau: true = tính cả ngày bắt đầu (01/11 + 30 ngày → 30/11);
   // mặc định không tính ngày bắt đầu, thời hạn tháng/năm kết thúc vào ngày tương ứng (Điều 147, 148 Bộ luật Dân sự 2015): 01/11 + 30 ngày → 01/12
   L.congThoiHan = (tu, chu, caNgayDau) => {
@@ -119,4 +119,28 @@
     return U.addDays(tu, n - tru);   // "30 ngày" hoặc chỉ ghi số
   };
   L.vbCongThoiGian = (tu, chu) => L.congThoiHan(tu, chu, false);
+
+  /* ---------- Chuẩn hóa tên nhà thầu ----------
+     Khóa so khớp: bỏ dấu, bỏ loại hình doanh nghiệp (công ty, TNHH, cổ phần, MTV…), bỏ dấu câu, khoảng trắng.
+     Cùng mã số thuế (ghi ở ghi chú hợp đồng, dạng "MST 0101234567") cũng coi là một nhà thầu. */
+  L.ntKhoa = ten => U.norm(ten || '').replace(/[.,;:()"'“”&-]/g, ' ')
+    .replace(/\b(cong ty|cty|tnhh|trach nhiem huu han|co phan|cp|jsc|mtv|mot thanh vien|hai thanh vien tro len|doanh nghiep tu nhan|dntn|tap doan|chi nhanh)\b/g, ' ')
+    .replace(/\s+/g, '').trim();
+  const mstCua = s => { const m = /\b(?:mst|ma so thue)\s*:?\s*(\d{10}(?:-\d{3})?)\b/.exec(U.norm(s || '')); return m ? m[1] : ''; };
+  // Trả về các nhóm có từ 2 cách viết trở lên: [{ khoa, mst, ten: [{ ten, n, refs:[[coll,id]] }], tong }]
+  L.ntNhom = () => {
+    const ds = [];
+    S.all('goithau').forEach(g => { if (g.nhaThau) ds.push({ c: 'goithau', r: g, ten: g.nhaThau.trim(), mst: '' }); });
+    S.all('hopdong').forEach(h => { if (h.nhaThau) ds.push({ c: 'hopdong', r: h, ten: h.nhaThau.trim(), mst: mstCua(h.ghiChu) }); });
+    // Gộp theo khóa tên; khóa có cùng MST nối vào nhau
+    const theoKhoa = new Map(), mstKhoa = new Map();
+    ds.forEach(x => { const k = L.ntKhoa(x.ten); if (!k) return; x.k = k; if (x.mst) { if (mstKhoa.has(x.mst) && mstKhoa.get(x.mst) !== k) x.k = mstKhoa.get(x.mst); else mstKhoa.set(x.mst, k); } (theoKhoa.get(x.k) || theoKhoa.set(x.k, []).get(x.k)).push(x); });
+    const out = [];
+    theoKhoa.forEach((xs, k) => {
+      const m = new Map(); xs.forEach(x => { const o = m.get(x.ten) || m.set(x.ten, { ten: x.ten, n: 0, refs: [] }).get(x.ten); o.n++; o.refs.push([x.c, x.r.id]); });
+      if (m.size < 2) return;
+      out.push({ khoa: k, mst: (xs.find(x => x.mst) || {}).mst || '', ten: Array.from(m.values()).sort((a, b) => b.n - a.n || b.ten.length - a.ten.length), tong: xs.length });
+    });
+    return out.sort((a, b) => b.tong - a.tong);
+  };
 })(App);
