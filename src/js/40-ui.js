@@ -389,6 +389,16 @@
      MÀN HÌNH DANH SÁCH chung (tìm, lọc, thêm, nhập/xuất Excel)
      ============================================================ */
   A.vs = {};  // trạng thái từng màn hình (giữ khi chuyển trang)
+  // Chọn nhanh khoảng thời gian: [mã, nhãn, hôm nay (ISO) → [từ, đến]]
+  const p2 = n => String(n).padStart(2, '0'), cuoiThang = (y, m) => y + '-' + p2(m) + '-' + p2(new Date(y, m, 0).getDate());
+  const DR_NHANH = [
+    ['thang', 'Tháng này', t => { const y = +t.slice(0, 4), m = +t.slice(5, 7); return [y + '-' + p2(m) + '-01', cuoiThang(y, m)]; }],
+    ['quy', 'Quý này', t => { const y = +t.slice(0, 4), q = Math.floor((+t.slice(5, 7) - 1) / 3); return [y + '-' + p2(q * 3 + 1) + '-01', cuoiThang(y, q * 3 + 3)]; }],
+    ['6t', '6 tháng đầu năm', t => [t.slice(0, 4) + '-01-01', t.slice(0, 4) + '-06-30']],
+    ['nam', 'Năm nay', t => [t.slice(0, 4) + '-01-01', t.slice(0, 4) + '-12-31']],
+    ['namtr', 'Năm trước', t => { const y = +t.slice(0, 4) - 1; return [y + '-01-01', y + '-12-31']; }],
+    ['den', 'Đến hôm nay', t => ['', t]],
+    ['30n', '30 ngày tới', t => { const d = new Date(t + 'T00:00:00'); d.setDate(d.getDate() + 30); return [t, U.toISO(d)]; }]];
   /* cfg: {key, coll, rows(), cols, filters:[{k,label,opts():[[v,l]],test(r,v)}], searchText(r), onRow, add:true|fn, addLabel, excel:true, sort, extra:[html], empty:{t,p}, top(html), foot} */
   UI.listView = (root, cfg) => {
     const st = A.vs[cfg.key] || (A.vs[cfg.key] = { q: '', f: {}, tbl: {} });
@@ -399,31 +409,53 @@
       (cfg.groups ? '<select class="sel" data-grpby aria-label="Nhóm theo"><option value="">Không nhóm</option>' + cfg.groups.map(g => '<option value="' + g.k + '"' + ((st.g === undefined ? cfg.groupDefault : st.g) === g.k ? ' selected' : '') + '>Nhóm theo: ' + e(g.label) + '</option>').join('') + '</select>' : '') +
       '<button class="btn sm ghost" data-clear>Bỏ lọc</button><span class="sp"></span>' + (cfg.extra || []).join('') +
       (cfg.excel !== false ? '<button class="btn" data-xls title="Xuất danh sách đang lọc ra Excel">' + ic('download', 16) + 'Xuất Excel</button><button class="btn" data-imp title="Nhập từ tệp Excel theo mẫu">' + ic('upload', 16) + 'Nhập Excel</button>' : '') +
-      (cfg.add !== false ? '<button class="btn primary" data-add>' + ic('plus', 16) + e(cfg.addLabel || 'Thêm ' + sc.label.toLowerCase()) + '</button>' : '') + '</div><div data-body></div>';
+      (cfg.add !== false ? '<button class="btn primary" data-add>' + ic('plus', 16) + e(cfg.addLabel || 'Thêm ' + sc.label.toLowerCase()) + '</button>' : '') + '</div>' +
+      (cfg.dateRange ? '<div class="toolbar" data-drange><select class="sel" data-dk aria-label="Lọc thời gian theo">' + cfg.dateRange.map(d => '<option value="' + d.k + '"' + (st.d && st.d.k === d.k ? ' selected' : '') + '>Thời gian theo: ' + e(d.label) + '</option>').join('') + '</select>' +
+        '<select class="sel" data-dp aria-label="Chọn nhanh khoảng thời gian"><option value="">Khoảng: tự chọn</option>' + DR_NHANH.map(p => '<option value="' + p[0] + '">' + p[1] + '</option>').join('') + '</select>' +
+        '<label class="muted" for="dr_tu_' + cfg.key + '">Từ ngày</label><input class="inp" type="date" id="dr_tu_' + cfg.key + '" data-dtu value="' + e((st.d && st.d.tu) || '') + '" min="1990-01-01" max="2100-12-31">' +
+        '<label class="muted" for="dr_den_' + cfg.key + '">đến ngày</label><input class="inp" type="date" id="dr_den_' + cfg.key + '" data-dden value="' + e((st.d && st.d.den) || '') + '" min="1990-01-01" max="2100-12-31"></div>' : '') +
+      '<div data-body></div>';
     const body = $('[data-body]', root);
     const text = cfg.searchText || (r => sc.fields.filter(f => ['text', 'textarea', 'select', 'ref', 'refs'].includes(f.type)).map(f => Sc.text(f, r[f.k])).join(' '));
     let current = [];
+    if (cfg.dateRange && !st.d) st.d = { k: cfg.dateRange[0].k, tu: '', den: '' };
+    const dField = () => cfg.dateRange && (cfg.dateRange.find(d => d.k === st.d.k) || cfg.dateRange[0]);
+    // Mô tả điều kiện lọc đang áp dụng (ghi lên tệp Excel xuất ra)
+    const moTaLoc = () => {
+      const p = (cfg.filters || []).filter(f => st.f[f.k]).map(f => { const o = f.opts().find(q => q[0] === st.f[f.k]); return f.label + ': ' + (o ? o[1] : st.f[f.k]); });
+      if (st.d && (st.d.tu || st.d.den)) p.push(dField().label + (st.d.tu ? ' từ ' + U.fmtDate(st.d.tu) : '') + (st.d.den ? ' đến ' + U.fmtDate(st.d.den) : ''));
+      if (st.q) p.push('Từ khóa: "' + st.q + '"');
+      return p.join('; ');
+    };
     const draw = () => {
-      const all = cfg.rows(), nq = U.norm(st.q), words = nq ? nq.split(' ') : [];
+      const all = cfg.rows(), nq = U.norm(st.q), words = nq ? nq.split(' ') : [], df = dField(), dtu = st.d && st.d.tu, dden = st.d && st.d.den;
       current = all.filter(r => {
+        if (df && (dtu || dden)) { const v = df.val(r); if (!U.isISO(v) || (dtu && v < dtu) || (dden && v > dden)) return false; }
         for (const f of (cfg.filters || [])) { const v = st.f[f.k]; if (v && !f.test(r, v)) return false; }
         if (words.length) { const hay = U.norm(text(r)); if (!words.every(w => hay.includes(w))) return false; }
         return true;
       });
-      const filtered = !!(nq || Object.values(st.f).some(Boolean));
+      const filtered = !!(nq || Object.values(st.f).some(Boolean) || dtu || dden);
       $('[data-clear]', root).classList.toggle('hide', !filtered);
       if (!all.length) { body.innerHTML = '<div class="card">' + UI.empty((cfg.empty && cfg.empty.t) || 'Chưa có dữ liệu', (cfg.empty && cfg.empty.p) || 'Bấm "Thêm" để nhập bản ghi đầu tiên, hoặc "Nhập Excel" để đưa dữ liệu có sẵn vào.') + '</div>'; return; }
       if (!current.length) { body.innerHTML = '<div class="card">' + UI.empty('Không có dòng nào khớp điều kiện lọc', 'Thử bỏ bớt điều kiện hoặc từ khóa tìm kiếm.', '<button class="btn" data-clear2>Bỏ lọc</button>') + '</div>'; $('[data-clear2]', body).onclick = clear; return; }
       const gk = st.g === undefined ? cfg.groupDefault : st.g, grp = cfg.groups && gk ? cfg.groups.find(g => g.k === gk) : null;
       if (cfg.render) cfg.render(body, current); else UI.table(body, { cols: cfg.cols, rows: current, onRow: cfg.onRow, sort: cfg.sort, state: st.tbl, foot: cfg.foot, rowCls: cfg.rowCls, group: grp });
     };
-    const clear = () => { st.q = ''; st.f = {}; $('.search input', root).value = ''; $$('[data-f]', root).forEach(s => s.value = ''); draw(); };
+    const clear = () => { st.q = ''; st.f = {}; $('.search input', root).value = ''; $$('[data-f]', root).forEach(s => s.value = ''); if (st.d) { st.d.tu = st.d.den = ''; $$('[data-dtu],[data-dden],[data-dp]', root).forEach(s => s.value = ''); } draw(); };
     $('.search input', root).addEventListener('input', U.debounce(x => { st.q = x.target.value; st.tbl.page = 0; draw(); }, 160));
     $$('[data-f]', root).forEach(s => s.onchange = () => { st.f[s.dataset.f] = s.value; st.tbl.page = 0; draw(); });
     $('[data-clear]', root).onclick = clear;
     const gsel = $('[data-grpby]', root); if (gsel) gsel.onchange = () => { st.g = gsel.value; draw(); };
+    if (cfg.dateRange) {
+      const dtu = $('[data-dtu]', root), dden = $('[data-dden]', root), dp = $('[data-dp]', root);
+      $('[data-dk]', root).onchange = x => { st.d.k = x.target.value; st.tbl.page = 0; draw(); };
+      dtu.onchange = () => { st.d.tu = U.isISO(dtu.value) ? dtu.value : ''; dp.value = ''; st.tbl.page = 0; draw(); };
+      dden.onchange = () => { st.d.den = U.isISO(dden.value) ? dden.value : ''; dp.value = ''; st.tbl.page = 0; draw(); };
+      dp.onchange = () => { const k = DR_NHANH.find(q => q[0] === dp.value); if (!k) return; const [tu, den] = k[2](U.today()); st.d.tu = dtu.value = tu; st.d.den = dden.value = den; st.tbl.page = 0; draw(); };
+    }
     const add = $('[data-add]', root); if (add) add.onclick = () => typeof cfg.add === 'function' ? cfg.add() : UI.form(Object.assign({ coll: cfg.coll }, cfg.formOpts || {}));
-    const xls = $('[data-xls]', root); if (xls) xls.onclick = () => UI.exportColl(cfg.coll, current, cfg.xlsName);
+    const xls = $('[data-xls]', root); if (xls) xls.onclick = () => cfg.exportDlg ? cfg.exportDlg(current, moTaLoc()) : UI.exportColl(cfg.coll, current, cfg.xlsName);
     const imp = $('[data-imp]', root); if (imp) imp.onclick = () => UI.importColl(cfg.coll, cfg.importDefaults);
     draw();
     return { draw, rows: () => current };
@@ -434,7 +466,7 @@
      ============================================================ */
   UI.xlsx = (name, sheets) => {
     const wb = XLSX.utils.book_new();
-    sheets.forEach(s => { const ws = XLSX.utils.aoa_to_sheet(s.aoa); if (s.widths) ws['!cols'] = s.widths.map(w => ({ wch: w })); if (s.merges) ws['!merges'] = s.merges; XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31)); });
+    sheets.forEach(s => { const ws = XLSX.utils.aoa_to_sheet(s.aoa); if (s.widths) ws['!cols'] = s.widths.map(w => ({ wch: w })); if (s.merges) ws['!merges'] = s.merges; if (s.fmt) Object.keys(ws).forEach(a => { if (a[0] !== '!' && ws[a].t === 'n') ws[a].z = s.fmt; }); XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31)); });
     XLSX.writeFile(wb, name);
   };
   const xField = f => f.type !== 'files';

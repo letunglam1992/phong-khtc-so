@@ -718,6 +718,70 @@
         K(x.over ? 'bad' : x.near ? 'warn' : 'info', 'Thời hạn hợp đồng', x.han ? '<small>' + U.fmtDate(x.han) + '</small>' : '—', h.tienDoKL ? 'Khối lượng thực hiện ' + U.fmtPct(h.tienDoKL, 0) : '') + '</div>' + A.nsLKHtml(L.hdNsId(h)); },
     actions: [{ label: 'Soạn văn bản', icon: 'doc', on: h => { const m = UI.modal({ title: 'Soạn văn bản từ hợp đồng', size: 'sm', footer: false, body: '<button class="cmd-i" data-vb="nt">' + ic('doc', 17) + '<span class="ct">Biên bản nghiệm thu</span></button><button class="cmd-i" data-vb="tl">' + ic('doc', 17) + '<span class="ct">Biên bản thanh lý hợp đồng</span></button>' }); UI.on(m.body, 'click', '[data-vb]', b => { m.close(true); A.vbHopDong(h, b.dataset.vb); }); } }, { label: 'Liên kết nguồn kinh phí', icon: 'link', on: (h, a, reopen) => A.lkNguon('hopdong', h, reopen) }, { label: 'Quét phụ lục, biên bản', icon: 'spark', on: (h, a) => { a.close(true); A.VBD.quetHD({ hopDongId: h.id }, () => A.open('hopdong', h.id)); } }, { label: 'Ghi nghiệm thu', icon: 'check', on: (h, a, reopen) => payDialog(h, reopen, 'nt') }, { label: 'Ghi thanh toán', icon: 'coins', on: (h, a, reopen) => payDialog(h, reopen, 'tt') }]
   });
+  /* Xuất danh sách gói thầu đang lọc: chọn cột, nhóm theo KHLCNT, dòng cộng */
+  const hdCuaGT = g => S.all('hopdong').find(h => h.goiThauId === g.id) || null;
+  const soNgay = (so, ngay) => [so, U.fmtDate(ngay)].filter(Boolean).join(' ngày ');
+  const GT_COT = [
+    ['ten', 'Tên gói thầu, nội dung mua sắm', 1, 48, g => g.ten || ''],
+    ['duAn', 'Thuộc chương trình, dự án', 1, 36, g => Sc.refName('duan', g.duAnId) || ''],
+    ['donVi', 'Đơn vị đề xuất, thực hiện', 0, 24, g => Sc.refName('donvi', g.donViId) || ''],
+    ['loai', 'Loại gói thầu', 0, 16, g => g.loai || ''],
+    ['nguonVon', 'Nguồn vốn', 0, 20, g => g.nguonVon || ''],
+    ['duToan', 'Dự toán mua sắm (đồng)', 0, 18, g => U.num(g.duToan) || '', 1],
+    ['giaGoiThau', 'Giá gói thầu (đồng)', 1, 18, g => U.num(g.giaGoiThau) || '', 1],
+    ['hinhThuc', 'Hình thức LCNT', 1, 20, g => g.hinhThuc || ''],
+    ['phuongThuc', 'Phương thức LCNT', 0, 18, g => g.phuongThuc || ''],
+    ['loaiHD', 'Loại hợp đồng', 0, 16, g => g.loaiHD || ''],
+    ['tgBatDauLCNT', 'Thời gian bắt đầu LCNT', 0, 16, g => g.tgBatDauLCNT || ''],
+    ['tgThucHienHD', 'Thời gian thực hiện HĐ', 0, 16, g => g.tgThucHienHD || ''],
+    ['qdKH', 'QĐ phê duyệt KHLCNT (số, ngày)', 1, 24, g => soNgay(g.qdKHSo, g.qdKHNgay)],
+    ['hanLCNT', 'Hạn hoàn thành LCNT', 1, 13, g => U.fmtDate(g.hanLCNT)],
+    ['soTBMT', 'Số E-TBMT', 0, 16, g => g.soTBMT || ''],
+    ['buoc', 'Bước tiến trình gần nhất', 0, 30, g => { const b = (g.tienTrinh || []).slice(-1)[0]; return b ? [b.buoc, U.fmtDate(b.ngay), b.soVB].filter(Boolean).join(' · ') : ''; }],
+    ['trangThai', 'Tình trạng', 1, 22, g => L.gt(g).label || ''],
+    ['canhBao', 'Ghi chú tình trạng (quá hạn…)', 1, 26, g => L.gt(g).note || ''],
+    ['nhaThau', 'Nhà thầu trúng thầu', 1, 34, g => g.nhaThau || ''],
+    ['qdKQ', 'QĐ phê duyệt kết quả LCNT (số, ngày)', 1, 24, g => soNgay(g.qdKQSo, g.qdKQNgay)],
+    ['giaTrung', 'Giá trúng thầu (đồng)', 1, 18, g => U.num(g.giaTrung) || '', 1],
+    ['tietKiem', 'Chênh lệch giá gói thầu − giá trúng (đồng)', 0, 18, g => U.num(g.giaTrung) && U.num(g.giaGoiThau) ? U.num(g.giaGoiThau) - U.num(g.giaTrung) : '', 1],
+    ['hopDong', 'Hợp đồng (số, ngày ký)', 1, 24, g => { const h = hdCuaGT(g); return h ? soNgay(h.so, h.ngayKy) : ''; }],
+    ['canBo', 'Cán bộ theo dõi', 1, 18, g => Sc.refName('canbo', g.canBoId) || ''],
+    ['ghiChu', 'Ghi chú', 0, 30, g => g.ghiChu || '']];
+  A.xuatGoiThau = (rows, moTa) => {
+    const ST = A.vs.xuatGT || (A.vs.xuatGT = { cot: GT_COT.filter(c => c[2]).map(c => c[0]), nhom: true });
+    const m = UI.modal({
+      title: 'Xuất danh sách gói thầu ra Excel', size: 'lg',
+      body: '<p>Xuất <b>' + rows.length + '</b> gói thầu đang hiển thị' + (moTa ? ' — điều kiện lọc: <i>' + e(moTa) + '</i>' : ' (không lọc)') + '. Muốn xuất theo khoảng thời gian, tình trạng… thì đóng hộp này, đặt bộ lọc phía trên danh sách rồi bấm lại "Xuất Excel".</p>' +
+        '<div class="gap mt"><b>Cột cần xuất</b><span class="sp"></span><button type="button" class="btn sm ghost" data-c="all">Chọn hết</button><button type="button" class="btn sm ghost" data-c="def">Mặc định</button><button type="button" class="btn sm ghost" data-c="none">Bỏ hết</button></div>' +
+        '<div class="gap mt" data-cots>' + GT_COT.map(c => '<label class="check"><input type="checkbox" value="' + c[0] + '"' + (ST.cot.includes(c[0]) ? ' checked' : '') + '>' + e(c[1]) + '</label>').join('') + '</div>' +
+        '<div class="gap mt"><label class="check"><input type="checkbox" data-nhom' + (ST.nhom ? ' checked' : '') + '>Nhóm theo quyết định phê duyệt KHLCNT, có dòng cộng từng nhóm</label></div>',
+      buttons: [{ label: 'Bảng đầy đủ mọi trường (để nhập lại)', cls: 'ghost', on: a => { a.close(true); UI.exportColl('goithau', rows); } }, 'sp', { label: 'Đóng', on: a => a.close() },
+        { label: 'Xuất Excel', cls: 'primary', icon: 'download', on: a => {
+          const chon = $$('[data-cots] input:checked', m.body).map(i => i.value);
+          if (!chon.length) return UI.toast('Chọn ít nhất một cột.', 'warn');
+          ST.cot = chon; ST.nhom = $('[data-nhom]', m.body).checked;
+          const cs = GT_COT.filter(c => chon.includes(c[0])), n = cs.length + 1;
+          const cong = (nhan, gs) => [nhan + ' (' + gs.length + ' gói)'].concat(cs.map(c => c[5] ? U.sum(gs, g => U.num(c[4](g))) : ''));
+          const aoa = [['DANH SÁCH GÓI THẦU, MUA SẮM'], [moTa ? 'Điều kiện lọc: ' + moTa : 'Toàn bộ gói thầu trong phần mềm'], ['Xuất ngày ' + U.fmtDate(U.today()) + ' · ' + rows.length + ' gói'], [], ['STT'].concat(cs.map(c => c[1]))];
+          const merges = [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: n - 1 } }));
+          let stt = 0;
+          const dong = g => [++stt].concat(cs.map(c => c[4](g)));
+          if (ST.nhom) {
+            const mp = new Map(); rows.forEach(g => { const k = A.L0.soKH(g.qdKHSo); (mp.get(k) || mp.set(k, []).get(k)).push(g); });
+            Array.from(mp.keys()).sort((a, b) => (a === '') - (b === '') || U.cmp(a, b)).forEach(k => {
+              const gs = mp.get(k), g0 = gs.find(g => g.qdKHSo) || {};
+              aoa.push(cong(k ? 'KHLCNT ' + soNgay(g0.qdKHSo, g0.qdKHNgay) : 'Chưa ghi QĐ phê duyệt KHLCNT', gs));
+              stt = 0; gs.forEach(g => aoa.push(dong(g)));
+            });
+          } else rows.forEach(g => aoa.push(dong(g)));
+          aoa.push(cong('TỔNG CỘNG', rows));
+          UI.xlsx('goi-thau-' + UI.stamp() + '.xlsx', [{ name: 'Goi thau', aoa, merges, fmt: '#,##0', widths: [6].concat(cs.map(c => c[3])) }]);
+          UI.toast('Đã xuất ' + rows.length + ' gói thầu ra Excel.', 'ok'); a.close(true);
+        } }]
+    });
+    UI.on(m.body, 'click', '[data-c]', b => { const v = b.dataset.c; $$('[data-cots] input', m.body).forEach(i => { i.checked = v === 'all' || (v === 'def' && GT_COT.find(c => c[0] === i.value)[2] === 1); }); });
+  };
+
   A.views.dauthau = {
     title: 'Mua sắm, đấu thầu và hợp đồng', sub: 'Nhu cầu mua sắm, kế hoạch lựa chọn nhà thầu, gói thầu, hợp đồng, tạm ứng, thanh toán, nghiệm thu, thanh lý',
     render(root, p) {
@@ -738,7 +802,14 @@
           { k: 'tt', label: 'Tình trạng', opts: () => [['quahan', 'Quá hạn lựa chọn nhà thầu'], ['chuatc', 'Chưa tổ chức lựa chọn nhà thầu']].concat(A.OPT.ttGT), test: (r, v) => v === 'quahan' ? !!L.gt(r).over : v === 'chuatc' ? ['nhucau', 'dutoan', 'khlcnt'].includes(r.trangThai || 'nhucau') : (r.trangThai || 'nhucau') === v },
           { k: 'ht', label: 'Hình thức', opts: () => A.list('hinhThucLCNT').map(x => [x, x]), test: (r, v) => r.hinhThuc === v },
           { k: 'loai', label: 'Loại', opts: () => A.list('loaiGoiThau').map(x => [x, x]), test: (r, v) => r.loai === v },
-          { k: 'cb', label: 'Cán bộ', opts: cbOpts, test: (r, v) => v === '__none' ? !r.canBoId : r.canBoId === v }],
+          { k: 'cb', label: 'Cán bộ', opts: cbOpts, test: (r, v) => v === '__none' ? !r.canBoId : r.canBoId === v },
+          { k: 'da', label: 'Dự án', opts: () => S.all('duan').filter(d => S.all('goithau').some(g => g.duAnId === d.id)).map(d => [d.id, U.trunc(d.ten || d.tenTat || '', 70)]), test: (r, v) => r.duAnId === v }],
+        dateRange: [
+          { k: 'hanLCNT', label: 'Hạn hoàn thành LCNT', val: g => g.hanLCNT },
+          { k: 'qdKHNgay', label: 'Ngày duyệt KHLCNT', val: g => g.qdKHNgay },
+          { k: 'qdKQNgay', label: 'Ngày duyệt kết quả LCNT', val: g => g.qdKQNgay || g.qdDHNgay },
+          { k: 'ngayKy', label: 'Ngày ký hợp đồng', val: g => (hdCuaGT(g) || {}).ngayKy }],
+        exportDlg: A.xuatGoiThau,
         cols: [
           { k: 'ten', label: 'Gói thầu', cls: 'wrap', html: g => '<div class="t1">' + e(g.ten) + '</div><div class="t2">' + e([Sc.refName('duan', g.duAnId), g.loai].filter(Boolean).join(' · ')) + '</div>' },
           { k: 'giaGoiThau', label: 'Giá gói thầu', cls: 'num', val: g => U.num(g.giaGoiThau), html: g => U.fmtMoney(g.giaGoiThau) },
