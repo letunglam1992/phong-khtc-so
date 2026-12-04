@@ -828,6 +828,12 @@
           { k: 'tt', label: 'Tình trạng', opts: () => [['quahan', 'Quá hạn hợp đồng'], ['saphet', 'Sắp hết hạn'], ['chuatl', 'Nghiệm thu, chưa thanh lý'], ['baolanh', 'Bảo lãnh sắp, đã hết hiệu lực'], ['tamung', 'Còn tạm ứng chưa thu hồi']].concat(A.OPT.ttHD), test: (r, v) => { const x = L.hd(r); return v === 'quahan' ? !!x.over : v === 'saphet' ? !!x.near : v === 'chuatl' ? !!x.chuaThanhLy : v === 'baolanh' ? x.canhBao.some(c => /Bảo/.test(c.t)) : v === 'tamung' ? x.tamUngCon > 0.5 : (r.trangThai || 'dang') === v; } },
           { k: 'cb', label: 'Cán bộ', opts: cbOpts, test: (r, v) => v === '__none' ? !r.canBoId : r.canBoId === v }],
         sort: { k: 'ngayKT', dir: 1 },
+        dateRange: [
+          { k: 'ngayKy', label: 'Ngày ký hợp đồng', val: h => h.ngayKy },
+          { k: 'han', label: 'Thời hạn hoàn thành (kể cả gia hạn)', val: h => L.hdHan(h) },
+          { k: 'ngayBD', label: 'Ngày bắt đầu thực hiện', val: h => h.ngayBD },
+          { k: 'baoLanh', label: 'Hạn bảo lãnh (tạm ứng hoặc thực hiện HĐ)', val: h => [h.baoLanhTUHan, h.baoLanhTHHan].filter(U.isISO).sort()[0] },
+          { k: 'thanhLyNgay', label: 'Ngày thanh lý', val: h => h.thanhLyNgay }],
         cols: [
           { k: 'so', label: 'Số hợp đồng', cls: 'nowrap', html: h => '<b>' + e(h.so) + '</b><div class="t2">' + U.fmtDate(h.ngayKy) + '</div>' },
           { k: 'ten', label: 'Nội dung', cls: 'wrap', html: h => '<div>' + e(h.ten || '') + '</div><div class="t2">' + e(h.nhaThau || '') + '</div>' },

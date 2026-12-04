@@ -404,6 +404,9 @@
     const st = A.vs[cfg.key] || (A.vs[cfg.key] = { q: '', f: {}, tbl: {} });
     if (cfg.preset) { st.f = Object.assign({}, cfg.preset); st.q = ''; st.tbl.page = 0; }
     const sc = Sc.C[cfg.coll];
+    // Lọc thời gian: mặc định theo mọi trường ngày của bản ghi; cfg.dateRange: false để tắt
+    if (cfg.dateRange === undefined) { const ds = sc.fields.filter(f => f.type === 'date').map(f => ({ k: f.k, label: f.label, val: r => r[f.k] })); cfg = Object.assign({}, cfg, { dateRange: ds.length ? ds : false }); }
+    if (st.d && cfg.dateRange && !cfg.dateRange.some(d => d.k === st.d.k)) st.d.k = cfg.dateRange[0].k;
     root.innerHTML = (cfg.top || '') + '<div class="toolbar"><div class="search">' + ic('search', 16) + '<input class="inp" type="search" placeholder="Tìm trong danh sách…" value="' + e(st.q) + '" aria-label="Tìm trong danh sách"></div>' +
       (cfg.filters || []).map(f => '<select class="sel" data-f="' + f.k + '" aria-label="' + e(f.label) + '"><option value="">' + e(f.label) + ': tất cả</option>' + f.opts().map(o => '<option value="' + e(o[0]) + '"' + (st.f[f.k] === o[0] ? ' selected' : '') + '>' + e(o[1]) + '</option>').join('') + '</select>').join('') +
       (cfg.groups ? '<select class="sel" data-grpby aria-label="Nhóm theo"><option value="">Không nhóm</option>' + cfg.groups.map(g => '<option value="' + g.k + '"' + ((st.g === undefined ? cfg.groupDefault : st.g) === g.k ? ' selected' : '') + '>Nhóm theo: ' + e(g.label) + '</option>').join('') + '</select>' : '') +
@@ -455,7 +458,7 @@
       dp.onchange = () => { const k = DR_NHANH.find(q => q[0] === dp.value); if (!k) return; const [tu, den] = k[2](U.today()); st.d.tu = dtu.value = tu; st.d.den = dden.value = den; st.tbl.page = 0; draw(); };
     }
     const add = $('[data-add]', root); if (add) add.onclick = () => typeof cfg.add === 'function' ? cfg.add() : UI.form(Object.assign({ coll: cfg.coll }, cfg.formOpts || {}));
-    const xls = $('[data-xls]', root); if (xls) xls.onclick = () => cfg.exportDlg ? cfg.exportDlg(current, moTaLoc()) : UI.exportColl(cfg.coll, current, cfg.xlsName);
+    const xls = $('[data-xls]', root); if (xls) xls.onclick = () => cfg.exportDlg ? cfg.exportDlg(current, moTaLoc()) : UI.xuatDlg(cfg.coll, current, moTaLoc(), cfg.xlsName);
     const imp = $('[data-imp]', root); if (imp) imp.onclick = () => UI.importColl(cfg.coll, cfg.importDefaults);
     draw();
     return { draw, rows: () => current };
@@ -485,6 +488,31 @@
     const aoa = [fs.map(f => f.label)].concat(rows.map(r => fs.map(f => xVal(f, r[f.k]))));
     UI.xlsx((name || U.norm(sc.label).replace(/[^a-z0-9]+/g, '-')) + '-' + UI.stamp() + '.xlsx', [{ name: 'Du lieu', aoa, widths: fs.map(f => ['textarea', 'rows'].includes(f.type) ? 46 : f.type === 'money' ? 18 : 22) }]);
     UI.toast('Đã xuất ' + rows.length + ' dòng ra Excel.', 'ok');
+  };
+  // Xuất danh sách đang lọc: chọn cột (trường), ghi điều kiện lọc, dòng tổng cộng các cột tiền
+  UI.xuatDlg = (coll, rows, moTa, name) => {
+    const sc = Sc.C[coll], fs = sc.fields.filter(xField), XV = A.vs.xuat || (A.vs.xuat = {});
+    const macDinh = () => { const t = fs.filter(f => f.table).map(f => f.k); return t.length ? t : fs.slice(0, 8).map(f => f.k); };
+    const chon0 = XV[coll] || macDinh();
+    const m = UI.modal({
+      title: 'Xuất ' + sc.label.toLowerCase() + ' ra Excel', size: 'lg',
+      body: '<p>Xuất <b>' + rows.length + '</b> dòng đang hiển thị' + (moTa ? ' — điều kiện lọc: <i>' + e(moTa) + '</i>' : ' (không lọc)') + '. Muốn xuất theo khoảng thời gian, tình trạng… thì đóng hộp này, đặt bộ lọc phía trên danh sách rồi bấm lại "Xuất Excel".</p>' +
+        '<div class="gap mt"><b>Cột cần xuất</b><span class="sp"></span><button type="button" class="btn sm ghost" data-c="all">Chọn hết</button><button type="button" class="btn sm ghost" data-c="def">Mặc định</button><button type="button" class="btn sm ghost" data-c="none">Bỏ hết</button></div>' +
+        '<div class="gap mt" data-cots>' + fs.map(f => '<label class="check"><input type="checkbox" value="' + f.k + '"' + (chon0.includes(f.k) ? ' checked' : '') + '>' + e(f.label) + '</label>').join('') + '</div>',
+      buttons: [{ label: 'Bảng đầy đủ mọi trường (để nhập lại)', cls: 'ghost', on: a => { a.close(true); UI.exportColl(coll, rows, name); } }, 'sp', { label: 'Đóng', on: a => a.close() },
+        { label: 'Xuất Excel', cls: 'primary', icon: 'download', on: a => {
+          const chon = $$('[data-cots] input:checked', m.body).map(i => i.value);
+          if (!chon.length) return UI.toast('Chọn ít nhất một cột.', 'warn');
+          XV[coll] = chon;
+          const cs = fs.filter(f => chon.includes(f.k)), n = cs.length + 1, tien = f => f.type === 'money';
+          const aoa = [['DANH SÁCH ' + sc.label.toUpperCase()], [moTa ? 'Điều kiện lọc: ' + moTa : 'Toàn bộ dữ liệu trong phần mềm'], ['Xuất ngày ' + U.fmtDate(U.today()) + ' · ' + rows.length + ' dòng'], [], ['STT'].concat(cs.map(f => f.label))]
+            .concat(rows.map((r, i) => [i + 1].concat(cs.map(f => f.type === 'date' ? U.fmtDate(r[f.k]) : xVal(f, r[f.k])))));
+          if (cs.some(tien)) aoa.push(['TỔNG CỘNG (' + rows.length + ' dòng)'].concat(cs.map(f => tien(f) ? U.sum(rows, r => U.num(r[f.k])) : '')));
+          UI.xlsx((name || U.norm(sc.label).replace(/[^a-z0-9]+/g, '-')) + '-' + UI.stamp() + '.xlsx', [{ name: 'Du lieu', aoa, fmt: '#,##0', merges: [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: n - 1 } })), widths: [6].concat(cs.map(f => ['textarea', 'rows'].includes(f.type) ? 46 : tien(f) ? 18 : f.type === 'date' ? 12 : 22)) }]);
+          UI.toast('Đã xuất ' + rows.length + ' dòng ra Excel.', 'ok'); a.close(true);
+        } }]
+    });
+    UI.on(m.body, 'click', '[data-c]', b => { const v = b.dataset.c, d = macDinh(); $$('[data-cots] input', m.body).forEach(i => { i.checked = v === 'all' || (v === 'def' && d.includes(i.value)); }); });
   };
   UI.templateColl = coll => {
     const sc = Sc.C[coll], fs = sc.fields.filter(f => xField(f) && f.type !== 'rows');
