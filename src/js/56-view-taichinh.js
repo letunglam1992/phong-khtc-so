@@ -750,36 +750,62 @@
   A.xuatGoiThau = (rows, moTa) => {
     const ST = A.vs.xuatGT || (A.vs.xuatGT = { cot: GT_COT.filter(c => c[2]).map(c => c[0]), nhom: true });
     const m = UI.modal({
-      title: 'Xuất danh sách gói thầu ra Excel', size: 'lg',
+      title: 'Xuất danh sách gói thầu ra Excel, Word', size: 'lg',
       body: '<p>Xuất <b>' + rows.length + '</b> gói thầu đang hiển thị' + (moTa ? ' — điều kiện lọc: <i>' + e(moTa) + '</i>' : ' (không lọc)') + '. Muốn xuất theo khoảng thời gian, tình trạng… thì đóng hộp này, đặt bộ lọc phía trên danh sách rồi bấm lại "Xuất Excel".</p>' +
         '<div class="gap mt"><b>Cột cần xuất</b><span class="sp"></span><button type="button" class="btn sm ghost" data-c="all">Chọn hết</button><button type="button" class="btn sm ghost" data-c="def">Mặc định</button><button type="button" class="btn sm ghost" data-c="none">Bỏ hết</button></div>' +
         '<div class="gap mt" data-cots>' + GT_COT.map(c => '<label class="check"><input type="checkbox" value="' + c[0] + '"' + (ST.cot.includes(c[0]) ? ' checked' : '') + '>' + e(c[1]) + '</label>').join('') + '</div>' +
         '<div class="gap mt"><label class="check"><input type="checkbox" data-nhom' + (ST.nhom ? ' checked' : '') + '>Nhóm theo quyết định phê duyệt KHLCNT, có dòng cộng từng nhóm</label></div>',
       buttons: [{ label: 'Bảng đầy đủ mọi trường (để nhập lại)', cls: 'ghost', on: a => { a.close(true); UI.exportColl('goithau', rows); } }, 'sp', { label: 'Đóng', on: a => a.close() },
-        { label: 'Xuất Excel', cls: 'primary', icon: 'download', on: a => {
-          const chon = $$('[data-cots] input:checked', m.body).map(i => i.value);
-          if (!chon.length) return UI.toast('Chọn ít nhất một cột.', 'warn');
-          ST.cot = chon; ST.nhom = $('[data-nhom]', m.body).checked;
-          const cs = GT_COT.filter(c => chon.includes(c[0])), n = cs.length + 1;
-          const cong = (nhan, gs) => [nhan + ' (' + gs.length + ' gói)'].concat(cs.map(c => c[5] ? U.sum(gs, g => U.num(c[4](g))) : ''));
-          const aoa = [['DANH SÁCH GÓI THẦU, MUA SẮM'], [moTa ? 'Điều kiện lọc: ' + moTa : 'Toàn bộ gói thầu trong phần mềm'], ['Xuất ngày ' + U.fmtDate(U.today()) + ' · ' + rows.length + ' gói'], [], ['STT'].concat(cs.map(c => c[1]))];
-          const merges = [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: n - 1 } }));
-          let stt = 0;
-          const dong = g => [++stt].concat(cs.map(c => c[4](g)));
-          if (ST.nhom) {
-            const mp = new Map(); rows.forEach(g => { const k = A.L0.soKH(g.qdKHSo); (mp.get(k) || mp.set(k, []).get(k)).push(g); });
-            Array.from(mp.keys()).sort((a, b) => (a === '') - (b === '') || U.cmp(a, b)).forEach(k => {
-              const gs = mp.get(k), g0 = gs.find(g => g.qdKHSo) || {};
-              aoa.push(cong(k ? 'KHLCNT ' + soNgay(g0.qdKHSo, g0.qdKHNgay) : 'Chưa ghi QĐ phê duyệt KHLCNT', gs));
-              stt = 0; gs.forEach(g => aoa.push(dong(g)));
-            });
-          } else rows.forEach(g => aoa.push(dong(g)));
-          aoa.push(cong('TỔNG CỘNG', rows));
-          UI.xlsx('goi-thau-' + UI.stamp() + '.xlsx', [{ name: 'Goi thau', aoa, merges, fmt: '#,##0', widths: [6].concat(cs.map(c => c[3])) }]);
-          UI.toast('Đã xuất ' + rows.length + ' gói thầu ra Excel.', 'ok'); a.close(true);
-        } }]
+        { label: 'Báo cáo kết quả LCNT', icon: 'report', on: a => { a.close(true); A.baoCaoLCNT(rows, moTa); } },
+        { label: 'Xuất Word (phụ lục)', icon: 'doc', on: a => xuat(a, 'doc') },
+        { label: 'Xuất Excel', cls: 'primary', icon: 'download', on: a => xuat(a, 'xls') }]
     });
+    const xuat = (a, kieu) => {
+      const chon = $$('[data-cots] input:checked', m.body).map(i => i.value);
+      if (!chon.length) return UI.toast('Chọn ít nhất một cột.', 'warn');
+      ST.cot = chon; ST.nhom = $('[data-nhom]', m.body).checked;
+      const cs = GT_COT.filter(c => chon.includes(c[0])), n = cs.length + 1, head = ['STT'].concat(cs.map(c => c[1]));
+      const cong = (nhan, gs) => [nhan + ' (' + gs.length + ' gói)'].concat(cs.map(c => c[5] ? U.sum(gs, g => U.num(c[4](g))) : ''));
+      const data = [];   // mảng dòng; dòng nhóm/tổng là {nhom|tong, cells}
+      let stt = 0;
+      const dong = g => [++stt].concat(cs.map(c => c[4](g)));
+      if (ST.nhom) {
+        const mp = new Map(); rows.forEach(g => { const k = A.L0.soKH(g.qdKHSo); (mp.get(k) || mp.set(k, []).get(k)).push(g); });
+        Array.from(mp.keys()).sort((a, b) => (a === '') - (b === '') || U.cmp(a, b)).forEach(k => {
+          const gs = mp.get(k), g0 = gs.find(g => g.qdKHSo) || {};
+          data.push({ nhom: true, cells: cong(k ? 'KHLCNT ' + soNgay(g0.qdKHSo, g0.qdKHNgay) : 'Chưa ghi QĐ phê duyệt KHLCNT', gs) });
+          stt = 0; gs.forEach(g => data.push(dong(g)));
+        });
+      } else rows.forEach(g => data.push(dong(g)));
+      data.push({ tong: true, cells: cong('TỔNG CỘNG', rows) });
+      if (kieu === 'doc') { UI.xuatWord({ ten: 'goi-thau', tieuDe: 'DANH SÁCH GÓI THẦU, MUA SẮM', moTa: moTa ? 'Điều kiện lọc: ' + moTa : '', head, rows: data, tien: cs.map((c, j) => c[5] ? j + 1 : -1).filter(j => j > 0) }); return a.close(true); }
+      const aoa = [['DANH SÁCH GÓI THẦU, MUA SẮM'], [moTa ? 'Điều kiện lọc: ' + moTa : 'Toàn bộ gói thầu trong phần mềm'], ['Xuất ngày ' + U.fmtDate(U.today()) + ' · ' + rows.length + ' gói'], [], head].concat(data.map(r => Array.isArray(r) ? r : r.cells));
+      UI.xlsx('goi-thau-' + UI.stamp() + '.xlsx', [{ name: 'Goi thau', aoa, merges: [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: n - 1 } })), fmt: '#,##0', widths: [6].concat(cs.map(c => c[3])) }]);
+      UI.toast('Đã xuất ' + rows.length + ' gói thầu ra Excel.', 'ok'); a.close(true);
+    };
     UI.on(m.body, 'click', '[data-c]', b => { const v = b.dataset.c; $$('[data-cots] input', m.body).forEach(i => { i.checked = v === 'all' || (v === 'def' && GT_COT.find(c => c[0] === i.value)[2] === 1); }); });
+  };
+  /* Báo cáo tổng hợp kết quả lựa chọn nhà thầu của các gói đang lọc: theo hình thức LCNT, theo loại gói thầu, kèm chi tiết.
+     Cấu trúc số liệu thông dụng của báo cáo công tác đấu thầu (số gói, giá gói thầu, giá trúng thầu, chênh lệch, tỷ lệ);
+     khi gửi báo cáo chính thức cần chép số liệu vào đúng mẫu biểu do Bộ Tài chính hướng dẫn tại thời điểm báo cáo. */
+  A.baoCaoLCNT = (rows, moTa) => {
+    const coKQ = rows.filter(g => ['cokq', 'dakyhd'].includes(g.trangThai) && U.num(g.giaTrung)), chua = rows.filter(g => !coKQ.includes(g) && g.trangThai !== 'huy'), huy = rows.filter(g => g.trangThai === 'huy');
+    const tk = gs => U.sum(gs, g => U.num(g.giaGoiThau)) - U.sum(gs, g => U.num(g.giaTrung));
+    const dongTH = (ten, gs) => { const gg = U.sum(gs, g => U.num(g.giaGoiThau)); return [ten, gs.length, gg, U.sum(gs, g => U.num(g.giaTrung)), tk(gs), gg ? (tk(gs) / gg * 100).toFixed(2).replace('.', ',') : '']; };
+    const theo = (key, nhan) => { const mp = new Map(); coKQ.forEach(g => { const k = key(g) || '(chưa ghi ' + nhan + ')'; (mp.get(k) || mp.set(k, []).get(k)).push(g); }); return Array.from(mp.keys()).sort(U.cmp).map(k => dongTH(k, mp.get(k))); };
+    const H = ['Nội dung', 'Số gói thầu', 'Tổng giá gói thầu (đồng)', 'Tổng giá trúng thầu (đồng)', 'Chênh lệch (đồng)', 'Tỷ lệ tiết kiệm (%)'];
+    const tong = dongTH('TỔNG CỘNG', coKQ);
+    const aoa = [['TỔNG HỢP KẾT QUẢ LỰA CHỌN NHÀ THẦU'], [moTa ? 'Phạm vi: ' + moTa : 'Phạm vi: toàn bộ gói thầu trong phần mềm'], ['Xuất ngày ' + U.fmtDate(U.today()) + ' · ' + coKQ.length + ' gói đã có kết quả; ' + chua.length + ' gói chưa có kết quả; ' + huy.length + ' gói hủy'], [],
+      ['I. THEO HÌNH THỨC LỰA CHỌN NHÀ THẦU'], H].concat(theo(g => g.hinhThuc, 'hình thức')).concat([tong, [], ['II. THEO LOẠI GÓI THẦU (LĨNH VỰC)'], H]).concat(theo(g => g.loai, 'loại gói thầu')).concat([tong, [],
+      ['Ghi chú: chỉ tính các gói ở tình trạng "Đã có kết quả LCNT", "Đã ký hợp đồng" và đã ghi giá trúng thầu. Khi lập báo cáo chính thức, chép số liệu vào đúng mẫu biểu theo hướng dẫn hiện hành của Bộ Tài chính.']]);
+    const ct = [['STT', 'Tên gói thầu', 'Loại', 'Hình thức LCNT', 'QĐ KHLCNT', 'QĐ kết quả LCNT', 'Nhà thầu trúng thầu', 'Giá gói thầu (đồng)', 'Giá trúng thầu (đồng)', 'Chênh lệch (đồng)']]
+      .concat(coKQ.map((g, i) => [i + 1, g.ten || '', g.loai || '', g.hinhThuc || '', soNgay(g.qdKHSo, g.qdKHNgay), soNgay(g.qdKQSo, g.qdKQNgay), g.nhaThau || '', U.num(g.giaGoiThau), U.num(g.giaTrung), U.num(g.giaGoiThau) - U.num(g.giaTrung)]));
+    const cg = [['STT', 'Tên gói thầu', 'Hình thức LCNT', 'Giá gói thầu (đồng)', 'Hạn hoàn thành LCNT', 'Tình trạng', 'Ghi chú']].concat(chua.map((g, i) => { const x = L.gt(g); return [i + 1, g.ten || '', g.hinhThuc || '', U.num(g.giaGoiThau), U.fmtDate(g.hanLCNT), x.label || '', x.note || '']; }));
+    UI.xlsx('bao-cao-ket-qua-LCNT-' + UI.stamp() + '.xlsx', [
+      { name: 'Tong hop', aoa, fmt: '#,##0', merges: [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: 5 } })), widths: [44, 12, 20, 20, 18, 14] },
+      { name: 'Chi tiet goi co KQ', aoa: ct, fmt: '#,##0', widths: [6, 48, 14, 20, 24, 24, 34, 18, 18, 18] },
+      { name: 'Goi chua co KQ', aoa: cg, fmt: '#,##0', widths: [6, 48, 20, 18, 14, 22, 30] }]);
+    UI.toast('Đã xuất báo cáo kết quả LCNT (' + coKQ.length + ' gói có kết quả).', 'ok');
   };
 
   A.views.dauthau = {

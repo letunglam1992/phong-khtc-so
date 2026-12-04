@@ -116,6 +116,35 @@
     'Nguyễn Hữu Hòa': 'Tham mưu, tổng hợp kế hoạch đầu tư công của ngành; báo cáo đánh giá, giám sát đầu tư công; thu hút đầu tư. Phối hợp đ/c Thực: LCNT, hợp đồng, khối lượng hoàn thành nhiệm vụ đo đạc bản đồ, tài nguyên đất, môi trường. Phối hợp đ/c Lâm: nhiệm vụ thuê dịch vụ công nghệ số (VDBLIS, chính quyền số).',
     'Mùa Thị Mái': 'Thực hành tiết kiệm, chống lãng phí của ngành; kiểm tra, đôn đốc, tổng hợp báo cáo tài sản công của ngành; theo dõi thực hiện kết luận kiểm toán, thanh tra, cơ quan tài chính, giám sát HĐND. Phối hợp đ/c Thực: LCNT, hợp đồng, khối lượng hoàn thành nhiệm vụ đo đạc bản đồ, tài nguyên đất, môi trường.'
   };
+  // Gợi ý phân công (tham khảo) theo Thông báo 444/TB-KHTC ngày 29/11/2026 (thay 279/TB-KHTC); mã không có ở đây giữ gợi ý cũ
+  const PT = 'phụ trách đơn vị (Bùi Khắc Hòa: VP Sở, VP ĐKĐĐ; Thương: CC PTNT, CC TL-TNN, CC CNTY-TS; Tuấn: CC Kiểm lâm, CC TT-BVTV; Nga: TT KN-CĐS, TT Nước-QTMT)';
+  const LV = 'Thực (đo đạc BĐ, tài nguyên đất, môi trường; phối hợp Hữu Hòa, Mái); Tuấn (giá đất, thủy lợi, tài nguyên nước); Hữu Hòa (thuê dịch vụ công nghệ số)';
+  const GY444 = {
+    '1.1a': 'Nhung (kế hoạch 5 năm, hằng năm); Hữu Hòa (kế hoạch đầu tư công; Nhung phối hợp)',
+    '1.1b': 'Hữu Hòa', '1.1c': 'Kiên (quy hoạch)', '1.2': 'Kiên', '1.3': 'Nhung',
+    '1.4a': 'Nhung', '1.4b': 'Nhung', '1.4c': 'Nhung',
+    '1.5': 'Chuyên viên theo lĩnh vực: Nhung (NN&PTNT, GREAT, cây cao su); Thư (CC CNTY-TS); Kiên (định mức KTKT NN&PTNT, MTQG)',
+    '1.6': 'Kiên (lâm nghiệp, khuyến nông, PTNT); Thực (đo đạc BĐ, tài nguyên đất, môi trường); Tuấn (giá đất, thủy lợi, TNN; Thực phối hợp giá đất); Lâm (chuyển đổi số)',
+    '1.8': 'Nhung; Thư (phối hợp kế hoạch sản xuất)',
+    '1.9a': 'Nhung (đầu mối); Kiên (lâm nghiệp, khuyến nông), Thực (đo đạc, đất đai, CSDL) phối hợp',
+    '1.9b': 'Nhung; Kiên; Thực phối hợp; chuyên viên ' + PT + ' thẩm định phương án giá',
+    '1.10a': 'TB 444 chưa giao riêng — Thương (nguồn kinh phí); Thực, Thư (nhiệm vụ môi trường)',
+    '1.10b': 'TB 444 chưa giao riêng — Thương (nguồn kinh phí); Thực, Thư (nhiệm vụ môi trường)',
+    '1.11a': LV + '; Thư (hợp đồng KHCN)', '1.11b': LV, '1.11c': LV + '; Nga (kế toán)',
+    '1.13a': LV + '; Thư phối hợp (KHCN). Thực quản lý chữ ký số Hệ thống mạng đấu thầu quốc gia',
+    '1.13b': LV + '; báo cáo công tác đấu thầu: Tuấn (Thực phối hợp)',
+    '2.1': 'Kiên; Thư phối hợp (khuyến nông)', '3': 'Theo Phụ lục I Thông báo 444/TB-KHTC',
+    '4.1.b2': 'Chuyên viên ' + PT, '4.1.b3': 'TB 444 chưa giao riêng — Thương (tổng hợp); chuyên viên phụ trách đơn vị',
+    '4.1.b4': 'Chuyên viên ' + PT, '4.1.c3': 'Thương; chuyên viên phụ trách đơn vị đôn đốc', '4.1.c4': 'Chuyên viên ' + PT,
+    '4.1.d1': 'Nga (QĐ 777/QĐ-SNNMT)',
+    '4.2.a': 'Chuyên viên ' + PT, '4.2.b': 'Mái; Tuấn phối hợp', '4.2.c1': 'Mái; Tuấn phối hợp', '4.2.c2': 'Mái; Tuấn, chuyên viên phụ trách đơn vị đôn đốc',
+    '4.2.c3': 'Mái; Tuấn phối hợp', '4.2.d': 'Mái; Tuấn phối hợp',
+    '5.1': 'Nga', '5.2': 'Nga (tổng hợp); chuyên viên phụ trách đơn vị thẩm định phương án', '5.3': 'Nga', '5.4': 'Nga',
+    '6.1a': 'Mái; Tuấn phối hợp', '6.1b': 'Mái; Tuấn phối hợp', '6.2a': 'Chuyên viên phụ trách đơn vị; Mái (tài sản công)',
+    '7.1': 'Mái; Tuấn, chuyên viên phụ trách đơn vị đôn đốc', '7.2a': 'Mái; Tuấn phối hợp', '7.2b': 'Mái; Tuấn phối hợp', '7.2c': 'Mái; Tuấn phối hợp',
+    '8a': 'Bùi Khắc Hòa; chuyên viên phụ trách đơn vị thẩm định đề án', '8b': 'Bùi Khắc Hòa',
+    '9.1': 'Hữu Hòa', '9.4': 'Lâm (chủ trương đầu tư dự án của tỉnh); chuyên viên theo lĩnh vực'
+  };
   const DV = [
     ['Văn phòng Sở', 'VP Sở'], ['Chi cục Chăn nuôi, Thú y và Thủy sản', 'CC CNTY-TS'], ['Chi cục Phát triển nông thôn', 'CC PTNT'],
     ['Chi cục Thủy lợi và Tài nguyên nước', 'CC TL-TNN'], ['Chi cục Kiểm lâm', 'CC Kiểm lâm'], ['Chi cục Trồng trọt và Bảo vệ thực vật', 'CC TT-BVTV'],
@@ -153,7 +182,7 @@
       if (!S.count('danhmuc')) DM.forEach((d, i) => items.push({
         c: 'danhmuc', rec: {
           id: 'dm_' + slug(d[0]), ma: d[0], nhom: d[1], ten: d[2], vaiTroText: d[3], tinhChat: d[4], ky: d[5], kyNguon: d[6], sanPham: d[7],
-          canCu: d[8] + ' ' + QD, goiY: d[9], loai: 'chinhthuc', thuTu: i, ghiChu: GHI_CHU[d[0]] || '', chuTriId: '', phoiHopIds: []
+          canCu: d[8] + ' ' + QD, goiY: GY444[d[0]] !== undefined ? GY444[d[0]] : d[9], loai: 'chinhthuc', thuTu: i, ghiChu: GHI_CHU[d[0]] || '', chuTriId: '', phoiHopIds: []
         }
       }));
       if (items.length) await S.saveMany(items, { silent: true, note: 'Nạp danh mục ban đầu: chức năng, nhiệm vụ theo ' + QD + '; cán bộ, đơn vị theo Thông báo 279/TB-KHTC' });
@@ -167,6 +196,14 @@
       CB.filter(c => CB_MOI[c[0]] && !have.has(U.norm(c[0]))).forEach(c => items.push({ c: 'canbo', rec: { id: 'cb_' + slug(c[0]), hoTen: c[0], tenGoi: c[1], chucVu: c[2], viTri: c[3], linhVuc: CB_MOI[c[0]], trangThai: 'danglam', ghiChu: 'Theo Thông báo phân công nhiệm vụ Phòng KH-TC ngày 27/11/2026' } }));
       if (items.length) await S.saveMany(items, { silent: true, note: 'Bổ sung cán bộ theo Thông báo phân công nhiệm vụ ngày 27/11/2026' });
       await S.setCfg({ cbTB2711: true });
+      return items.length;
+    },
+    /* Cập nhật "Phân công tham khảo" theo TB 444/TB-KHTC: chỉ đổi trường goiY của đầu mục chính thức; chạy một lần mỗi máy */
+    async goiYTB444() {
+      const S = A.Store; if (S.cfg.goiY444) return 0;
+      const items = S.all('danhmuc').filter(d => d.loai === 'chinhthuc' && GY444[d.ma] !== undefined && d.goiY !== GY444[d.ma]).map(d => ({ c: 'danhmuc', rec: Object.assign({}, d, { goiY: GY444[d.ma] }) }));
+      if (items.length) await S.saveMany(items, { silent: true, note: 'Cập nhật phân công tham khảo theo Thông báo 444/TB-KHTC ngày 29/11/2026' });
+      await S.setCfg({ goiY444: true });
       return items.length;
     },
     async napDuAn279() {

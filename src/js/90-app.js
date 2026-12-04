@@ -92,7 +92,7 @@
     try { await S.init(); }
     catch (er) { app.innerHTML = '<div style="padding:40px;max-width:640px;margin:auto"><h2>Không mở được kho dữ liệu của trình duyệt</h2><p>' + e(er.message || er) + '</p><p>Hãy thử mở bằng Chrome, Edge hoặc Firefox ở cửa sổ thường (không phải cửa sổ ẩn danh).</p></div>'; return; }
     const first = await A.Seed.firstRun();
-    try { await A.Seed.boSungCanBo(); } catch (x) { console.warn(x); }
+    try { await A.Seed.boSungCanBo(); await A.Seed.goiYTB444(); } catch (x) { console.warn(x); }
     let gop = 0; try { gop = await L.gopTrung(); } catch (x) { console.warn(x); }
     document.documentElement.setAttribute('data-theme', S.cfg.theme === 'dark' ? 'dark' : 'light');
     if (S.cfg.nam === undefined) S.cfg.nam = +U.today().slice(0, 4);

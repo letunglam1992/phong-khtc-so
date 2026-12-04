@@ -407,45 +407,62 @@
     // Lọc thời gian: mặc định theo mọi trường ngày của bản ghi; cfg.dateRange: false để tắt
     if (cfg.dateRange === undefined) { const ds = sc.fields.filter(f => f.type === 'date').map(f => ({ k: f.k, label: f.label, val: r => r[f.k] })); cfg = Object.assign({}, cfg, { dateRange: ds.length ? ds : false }); }
     if (st.d && cfg.dateRange && !cfg.dateRange.some(d => d.k === st.d.k)) st.d.k = cfg.dateRange[0].k;
+    // Lọc khoảng tiền: mặc định theo mọi trường tiền; cfg.moneyRange: false để tắt
+    if (cfg.moneyRange === undefined) { const ms = sc.fields.filter(f => f.type === 'money').map(f => ({ k: f.k, label: f.label.replace(/\s*\(đồng\)/, ''), val: r => U.num(r[f.k]) })); cfg = Object.assign({}, cfg, { moneyRange: ms.length ? ms : false }); }
+    if (cfg.moneyRange && (!st.m || !cfg.moneyRange.some(x => x.k === st.m.k))) st.m = { k: cfg.moneyRange[0].k, tu: '', den: '' };
+    const cfg0 = cfg, mauAll = () => (S.cfg.mauLoc || {}), mau = () => mauAll()[cfg.key] || [];
+    const soTien = v => { const n = U.parseNum(v); return n === null || n === '' || isNaN(n) ? '' : +n; };
     root.innerHTML = (cfg.top || '') + '<div class="toolbar"><div class="search">' + ic('search', 16) + '<input class="inp" type="search" placeholder="Tìm trong danh sách…" value="' + e(st.q) + '" aria-label="Tìm trong danh sách"></div>' +
       (cfg.filters || []).map(f => '<select class="sel" data-f="' + f.k + '" aria-label="' + e(f.label) + '"><option value="">' + e(f.label) + ': tất cả</option>' + f.opts().map(o => '<option value="' + e(o[0]) + '"' + (st.f[f.k] === o[0] ? ' selected' : '') + '>' + e(o[1]) + '</option>').join('') + '</select>').join('') +
       (cfg.groups ? '<select class="sel" data-grpby aria-label="Nhóm theo"><option value="">Không nhóm</option>' + cfg.groups.map(g => '<option value="' + g.k + '"' + ((st.g === undefined ? cfg.groupDefault : st.g) === g.k ? ' selected' : '') + '>Nhóm theo: ' + e(g.label) + '</option>').join('') + '</select>' : '') +
-      '<button class="btn sm ghost" data-clear>Bỏ lọc</button><span class="sp"></span>' + (cfg.extra || []).join('') +
+      '<button class="btn sm ghost" data-clear>Bỏ lọc</button>' +
+      (mau().length ? '<select class="sel" data-mau aria-label="Bộ lọc đã lưu"><option value="">Bộ lọc đã lưu…</option>' + mau().map((x, i) => '<option value="' + i + '"' + (st.mau === x.ten ? ' selected' : '') + '>' + e(x.ten) + '</option>').join('') + '</select>' : '') +
+      '<button class="btn sm ghost" data-luumau title="Lưu điều kiện lọc hiện tại để dùng lại">' + ic('plus', 14) + 'Lưu bộ lọc</button>' +
+      (st.mau && mau().some(x => x.ten === st.mau) ? '<button class="btn sm ghost" data-xoamau title="Xóa bộ lọc đã lưu đang chọn">' + ic('trash', 14) + 'Xóa bộ lọc đã lưu</button>' : '') +
+      '<span class="sp"></span>' + (cfg.extra || []).join('') +
       (cfg.excel !== false ? '<button class="btn" data-xls title="Xuất danh sách đang lọc ra Excel">' + ic('download', 16) + 'Xuất Excel</button><button class="btn" data-imp title="Nhập từ tệp Excel theo mẫu">' + ic('upload', 16) + 'Nhập Excel</button>' : '') +
       (cfg.add !== false ? '<button class="btn primary" data-add>' + ic('plus', 16) + e(cfg.addLabel || 'Thêm ' + sc.label.toLowerCase()) + '</button>' : '') + '</div>' +
-      (cfg.dateRange ? '<div class="toolbar" data-drange><select class="sel" data-dk aria-label="Lọc thời gian theo">' + cfg.dateRange.map(d => '<option value="' + d.k + '"' + (st.d && st.d.k === d.k ? ' selected' : '') + '>Thời gian theo: ' + e(d.label) + '</option>').join('') + '</select>' +
+      (cfg.dateRange || cfg.moneyRange ? '<div class="toolbar" data-drange>' : '') +
+      (cfg.dateRange ? '<select class="sel" data-dk aria-label="Lọc thời gian theo">' + cfg.dateRange.map(d => '<option value="' + d.k + '"' + (st.d && st.d.k === d.k ? ' selected' : '') + '>Thời gian theo: ' + e(d.label) + '</option>').join('') + '</select>' +
         '<select class="sel" data-dp aria-label="Chọn nhanh khoảng thời gian"><option value="">Khoảng: tự chọn</option>' + DR_NHANH.map(p => '<option value="' + p[0] + '">' + p[1] + '</option>').join('') + '</select>' +
         '<label class="muted" for="dr_tu_' + cfg.key + '">Từ ngày</label><input class="inp" type="date" id="dr_tu_' + cfg.key + '" data-dtu value="' + e((st.d && st.d.tu) || '') + '" min="1990-01-01" max="2100-12-31">' +
-        '<label class="muted" for="dr_den_' + cfg.key + '">đến ngày</label><input class="inp" type="date" id="dr_den_' + cfg.key + '" data-dden value="' + e((st.d && st.d.den) || '') + '" min="1990-01-01" max="2100-12-31"></div>' : '') +
+        '<label class="muted" for="dr_den_' + cfg.key + '">đến ngày</label><input class="inp" type="date" id="dr_den_' + cfg.key + '" data-dden value="' + e((st.d && st.d.den) || '') + '" min="1990-01-01" max="2100-12-31">' : '') +
+      (cfg.moneyRange ? '<select class="sel" data-mk aria-label="Lọc số tiền theo">' + cfg.moneyRange.map(x => '<option value="' + x.k + '"' + (st.m.k === x.k ? ' selected' : '') + '>Số tiền theo: ' + e(x.label) + '</option>').join('') + '</select>' +
+        '<input class="inp" data-mtu inputmode="numeric" style="width:150px" placeholder="từ (đồng)" aria-label="Số tiền từ" value="' + e(st.m.tu === '' ? '' : U.fmtMoney(st.m.tu)) + '">' +
+        '<input class="inp" data-mden inputmode="numeric" style="width:150px" placeholder="đến (đồng)" aria-label="Số tiền đến" value="' + e(st.m.den === '' ? '' : U.fmtMoney(st.m.den)) + '">' : '') +
+      (cfg.dateRange || cfg.moneyRange ? '</div>' : '') +
       '<div data-body></div>';
     const body = $('[data-body]', root);
     const text = cfg.searchText || (r => sc.fields.filter(f => ['text', 'textarea', 'select', 'ref', 'refs'].includes(f.type)).map(f => Sc.text(f, r[f.k])).join(' '));
     let current = [];
     if (cfg.dateRange && !st.d) st.d = { k: cfg.dateRange[0].k, tu: '', den: '' };
     const dField = () => cfg.dateRange && (cfg.dateRange.find(d => d.k === st.d.k) || cfg.dateRange[0]);
+    const mField = () => cfg.moneyRange && (cfg.moneyRange.find(x => x.k === st.m.k) || cfg.moneyRange[0]);
     // Mô tả điều kiện lọc đang áp dụng (ghi lên tệp Excel xuất ra)
     const moTaLoc = () => {
       const p = (cfg.filters || []).filter(f => st.f[f.k]).map(f => { const o = f.opts().find(q => q[0] === st.f[f.k]); return f.label + ': ' + (o ? o[1] : st.f[f.k]); });
       if (st.d && (st.d.tu || st.d.den)) p.push(dField().label + (st.d.tu ? ' từ ' + U.fmtDate(st.d.tu) : '') + (st.d.den ? ' đến ' + U.fmtDate(st.d.den) : ''));
+      if (st.m && (st.m.tu !== '' || st.m.den !== '')) p.push(mField().label + (st.m.tu !== '' ? ' từ ' + U.fmtMoney(st.m.tu) : '') + (st.m.den !== '' ? ' đến ' + U.fmtMoney(st.m.den) : '') + ' đồng');
       if (st.q) p.push('Từ khóa: "' + st.q + '"');
       return p.join('; ');
     };
     const draw = () => {
-      const all = cfg.rows(), nq = U.norm(st.q), words = nq ? nq.split(' ') : [], df = dField(), dtu = st.d && st.d.tu, dden = st.d && st.d.den;
+      const all = cfg.rows(), nq = U.norm(st.q), words = nq ? nq.split(' ') : [], df = dField(), dtu = st.d && st.d.tu, dden = st.d && st.d.den, mf = mField(), mtu = st.m ? st.m.tu : '', mden = st.m ? st.m.den : '';
       current = all.filter(r => {
         if (df && (dtu || dden)) { const v = df.val(r); if (!U.isISO(v) || (dtu && v < dtu) || (dden && v > dden)) return false; }
+        if (mf && (mtu !== '' || mden !== '')) { const v = mf.val(r); if (!v || (mtu !== '' && v < mtu) || (mden !== '' && v > mden)) return false; }
         for (const f of (cfg.filters || [])) { const v = st.f[f.k]; if (v && !f.test(r, v)) return false; }
         if (words.length) { const hay = U.norm(text(r)); if (!words.every(w => hay.includes(w))) return false; }
         return true;
       });
-      const filtered = !!(nq || Object.values(st.f).some(Boolean) || dtu || dden);
-      $('[data-clear]', root).classList.toggle('hide', !filtered);
+      const filtered = !!(nq || Object.values(st.f).some(Boolean) || dtu || dden || mtu !== '' || mden !== '');
+      $('[data-clear]', root).classList.toggle('hide', !filtered); $('[data-luumau]', root).classList.toggle('hide', !filtered);
       if (!all.length) { body.innerHTML = '<div class="card">' + UI.empty((cfg.empty && cfg.empty.t) || 'Chưa có dữ liệu', (cfg.empty && cfg.empty.p) || 'Bấm "Thêm" để nhập bản ghi đầu tiên, hoặc "Nhập Excel" để đưa dữ liệu có sẵn vào.') + '</div>'; return; }
       if (!current.length) { body.innerHTML = '<div class="card">' + UI.empty('Không có dòng nào khớp điều kiện lọc', 'Thử bỏ bớt điều kiện hoặc từ khóa tìm kiếm.', '<button class="btn" data-clear2>Bỏ lọc</button>') + '</div>'; $('[data-clear2]', body).onclick = clear; return; }
       const gk = st.g === undefined ? cfg.groupDefault : st.g, grp = cfg.groups && gk ? cfg.groups.find(g => g.k === gk) : null;
       if (cfg.render) cfg.render(body, current); else UI.table(body, { cols: cfg.cols, rows: current, onRow: cfg.onRow, sort: cfg.sort, state: st.tbl, foot: cfg.foot, rowCls: cfg.rowCls, group: grp });
     };
-    const clear = () => { st.q = ''; st.f = {}; $('.search input', root).value = ''; $$('[data-f]', root).forEach(s => s.value = ''); if (st.d) { st.d.tu = st.d.den = ''; $$('[data-dtu],[data-dden],[data-dp]', root).forEach(s => s.value = ''); } draw(); };
+    const clear = () => { st.q = ''; st.f = {}; $('.search input', root).value = ''; $$('[data-f]', root).forEach(s => s.value = ''); if (st.d) { st.d.tu = st.d.den = ''; $$('[data-dtu],[data-dden],[data-dp]', root).forEach(s => s.value = ''); } if (st.m) { st.m.tu = st.m.den = ''; $$('[data-mtu],[data-mden]', root).forEach(s => s.value = ''); } st.mau = ''; const ms = $('[data-mau]', root); if (ms) ms.value = ''; draw(); };
     $('.search input', root).addEventListener('input', U.debounce(x => { st.q = x.target.value; st.tbl.page = 0; draw(); }, 160));
     $$('[data-f]', root).forEach(s => s.onchange = () => { st.f[s.dataset.f] = s.value; st.tbl.page = 0; draw(); });
     $('[data-clear]', root).onclick = clear;
@@ -457,6 +474,25 @@
       dden.onchange = () => { st.d.den = U.isISO(dden.value) ? dden.value : ''; dp.value = ''; st.tbl.page = 0; draw(); };
       dp.onchange = () => { const k = DR_NHANH.find(q => q[0] === dp.value); if (!k) return; const [tu, den] = k[2](U.today()); st.d.tu = dtu.value = tu; st.d.den = dden.value = den; st.tbl.page = 0; draw(); };
     }
+    if (cfg.moneyRange) {
+      const mtu = $('[data-mtu]', root), mden = $('[data-mden]', root);
+      $('[data-mk]', root).onchange = x => { st.m.k = x.target.value; st.tbl.page = 0; draw(); };
+      [[mtu, 'tu'], [mden, 'den']].forEach(([i, k]) => { i.onchange = () => { st.m[k] = soTien(i.value); i.value = st.m[k] === '' ? '' : U.fmtMoney(st.m[k]); st.tbl.page = 0; draw(); }; });
+    }
+    // Bộ lọc đã lưu (lưu trên máy này): áp lại toàn bộ điều kiện, vẽ lại thanh công cụ
+    const veLai = () => UI.listView(root, Object.assign({}, cfg0, { preset: undefined }));
+    const msel = $('[data-mau]', root);
+    if (msel) msel.onchange = () => { const x = mau()[+msel.value]; if (!x) return; st.q = x.q || ''; st.f = Object.assign({}, x.f); st.d = x.d ? Object.assign({}, x.d) : st.d; st.m = x.m ? Object.assign({}, x.m) : st.m; st.mau = x.ten; st.tbl.page = 0; veLai(); };
+    $('[data-luumau]', root).onclick = () => {
+      const m = UI.modal({ title: 'Lưu bộ lọc', size: 'sm', body: '<div class="fld"><label for="ml_ten">Tên bộ lọc</label><input class="inp" id="ml_ten" value="' + e(st.mau || U.trunc(moTaLoc(), 60)) + '"><div class="help">' + e(moTaLoc()) + '</div></div>',
+        buttons: [{ label: 'Hủy', on: a => a.close() }, { label: 'Lưu', cls: 'primary', on: async a => {
+          const ten = $('#ml_ten', m.body).value.trim(); if (!ten) return UI.toast('Nhập tên bộ lọc.', 'warn');
+          const ds = mau().filter(x => x.ten !== ten).concat([{ ten, q: st.q, f: Object.assign({}, st.f), d: st.d ? Object.assign({}, st.d) : null, m: st.m ? Object.assign({}, st.m) : null }]);
+          await S.setCfg({ mauLoc: Object.assign({}, mauAll(), { [cfg.key]: ds }) }); st.mau = ten; a.close(true); UI.toast('Đã lưu bộ lọc "' + ten + '".', 'ok'); veLai();
+        } }] });
+    };
+    const xm = $('[data-xoamau]', root);
+    if (xm) xm.onclick = async () => { if (!await UI.confirm({ title: 'Xóa bộ lọc đã lưu', msg: 'Xóa bộ lọc "' + st.mau + '"? Danh sách không bị ảnh hưởng.', ok: 'Xóa', danger: true })) return; await S.setCfg({ mauLoc: Object.assign({}, mauAll(), { [cfg.key]: mau().filter(x => x.ten !== st.mau) }) }); st.mau = ''; veLai(); };
     const add = $('[data-add]', root); if (add) add.onclick = () => typeof cfg.add === 'function' ? cfg.add() : UI.form(Object.assign({ coll: cfg.coll }, cfg.formOpts || {}));
     const xls = $('[data-xls]', root); if (xls) xls.onclick = () => cfg.exportDlg ? cfg.exportDlg(current, moTaLoc()) : UI.xuatDlg(cfg.coll, current, moTaLoc(), cfg.xlsName);
     const imp = $('[data-imp]', root); if (imp) imp.onclick = () => UI.importColl(cfg.coll, cfg.importDefaults);
@@ -471,6 +507,16 @@
     const wb = XLSX.utils.book_new();
     sheets.forEach(s => { const ws = XLSX.utils.aoa_to_sheet(s.aoa); if (s.widths) ws['!cols'] = s.widths.map(w => ({ wch: w })); if (s.merges) ws['!merges'] = s.merges; if (s.fmt) Object.keys(ws).forEach(a => { if (a[0] !== '!' && ws[a].t === 'n') ws[a].z = s.fmt; }); XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31)); });
     XLSX.writeFile(wb, name);
+  };
+  /* Xuất bảng ra Word (.doc) làm phụ lục kèm văn bản: A4 ngang, Times New Roman 12.
+     o: {ten (tên tệp), tieuDe, kemTheo (dòng "Kèm theo …"), moTa, head:[], rows:[[...] | {nhom:true, cells:[]} | {tong:true, cells:[]}], tien:[chỉ số cột số tiền]} */
+  UI.xuatWord = o => {
+    const td = (v, j, b) => '<td style="border:1px solid #000;padding:2pt 4pt;vertical-align:top;' + ((o.tien || []).includes(j) || j === 0 ? 'text-align:' + (j === 0 && !b ? 'center' : 'right') + ';' : '') + (b ? 'font-weight:bold;' : '') + '">' + (typeof v === 'number' && j > 0 ? U.fmtMoney(v) : e(v === undefined || v === null ? '' : v)) + '</td>';
+    const tr = r => Array.isArray(r) ? '<tr>' + r.map((v, j) => td(v, j)).join('') + '</tr>' : '<tr' + (r.nhom ? ' style="background:#f2f2f2"' : '') + '>' + r.cells.map((v, j) => td(v, j, true)).join('') + '</tr>';
+    const html = '<p style="text-align:center;font-weight:bold;font-size:13pt;margin:0">' + e(o.tieuDe) + '</p>' + (o.kemTheo ? '<p style="text-align:center;font-style:italic;margin:0">(' + e(o.kemTheo) + ')</p>' : '') + (o.moTa ? '<p style="text-align:center;margin:0 0 6pt">' + e(o.moTa) + '</p>' : '') +
+      '<table style="border-collapse:collapse;width:100%;font-size:11pt"><thead><tr>' + o.head.map(h => '<th style="border:1px solid #000;padding:3pt;background:#f2f2f2">' + e(h) + '</th>').join('') + '</tr></thead><tbody>' + o.rows.map(tr).join('') + '</tbody></table>';
+    UI.download(new Blob(['﻿<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>' + e(o.tieuDe) + '</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]--><style>@page Section1{size:29.7cm 21cm;mso-page-orientation:landscape;margin:2cm 1.5cm 1.5cm 2cm}div.Section1{page:Section1}body{font-family:"Times New Roman";font-size:12pt}</style></head><body><div class="Section1">' + html + '</div></body></html>'], { type: 'application/msword' }), o.ten + '-' + UI.stamp() + '.doc');
+    UI.toast('Đã tải tệp Word.', 'ok');
   };
   const xField = f => f.type !== 'files';
   const xVal = (f, v) => {
@@ -495,23 +541,31 @@
     const macDinh = () => { const t = fs.filter(f => f.table).map(f => f.k); return t.length ? t : fs.slice(0, 8).map(f => f.k); };
     const chon0 = XV[coll] || macDinh();
     const m = UI.modal({
-      title: 'Xuất ' + sc.label.toLowerCase() + ' ra Excel', size: 'lg',
+      title: 'Xuất ' + sc.label.toLowerCase() + ' ra Excel, Word', size: 'lg',
       body: '<p>Xuất <b>' + rows.length + '</b> dòng đang hiển thị' + (moTa ? ' — điều kiện lọc: <i>' + e(moTa) + '</i>' : ' (không lọc)') + '. Muốn xuất theo khoảng thời gian, tình trạng… thì đóng hộp này, đặt bộ lọc phía trên danh sách rồi bấm lại "Xuất Excel".</p>' +
         '<div class="gap mt"><b>Cột cần xuất</b><span class="sp"></span><button type="button" class="btn sm ghost" data-c="all">Chọn hết</button><button type="button" class="btn sm ghost" data-c="def">Mặc định</button><button type="button" class="btn sm ghost" data-c="none">Bỏ hết</button></div>' +
         '<div class="gap mt" data-cots>' + fs.map(f => '<label class="check"><input type="checkbox" value="' + f.k + '"' + (chon0.includes(f.k) ? ' checked' : '') + '>' + e(f.label) + '</label>').join('') + '</div>',
       buttons: [{ label: 'Bảng đầy đủ mọi trường (để nhập lại)', cls: 'ghost', on: a => { a.close(true); UI.exportColl(coll, rows, name); } }, 'sp', { label: 'Đóng', on: a => a.close() },
-        { label: 'Xuất Excel', cls: 'primary', icon: 'download', on: a => {
-          const chon = $$('[data-cots] input:checked', m.body).map(i => i.value);
-          if (!chon.length) return UI.toast('Chọn ít nhất một cột.', 'warn');
-          XV[coll] = chon;
-          const cs = fs.filter(f => chon.includes(f.k)), n = cs.length + 1, tien = f => f.type === 'money';
-          const aoa = [['DANH SÁCH ' + sc.label.toUpperCase()], [moTa ? 'Điều kiện lọc: ' + moTa : 'Toàn bộ dữ liệu trong phần mềm'], ['Xuất ngày ' + U.fmtDate(U.today()) + ' · ' + rows.length + ' dòng'], [], ['STT'].concat(cs.map(f => f.label))]
-            .concat(rows.map((r, i) => [i + 1].concat(cs.map(f => f.type === 'date' ? U.fmtDate(r[f.k]) : xVal(f, r[f.k])))));
-          if (cs.some(tien)) aoa.push(['TỔNG CỘNG (' + rows.length + ' dòng)'].concat(cs.map(f => tien(f) ? U.sum(rows, r => U.num(r[f.k])) : '')));
-          UI.xlsx((name || U.norm(sc.label).replace(/[^a-z0-9]+/g, '-')) + '-' + UI.stamp() + '.xlsx', [{ name: 'Du lieu', aoa, fmt: '#,##0', merges: [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: n - 1 } })), widths: [6].concat(cs.map(f => ['textarea', 'rows'].includes(f.type) ? 46 : tien(f) ? 18 : f.type === 'date' ? 12 : 22)) }]);
-          UI.toast('Đã xuất ' + rows.length + ' dòng ra Excel.', 'ok'); a.close(true);
-        } }]
+        { label: 'Xuất Word (phụ lục)', icon: 'doc', on: a => xuat(a, 'doc') },
+        { label: 'Xuất Excel', cls: 'primary', icon: 'download', on: a => xuat(a, 'xls') }]
     });
+    const tenTep = name || U.norm(sc.label).replace(/[^a-z0-9]+/g, '-');
+    const xuat = (a, kieu) => {
+      const chon = $$('[data-cots] input:checked', m.body).map(i => i.value);
+      if (!chon.length) return UI.toast('Chọn ít nhất một cột.', 'warn');
+      XV[coll] = chon;
+      const cs = fs.filter(f => chon.includes(f.k)), n = cs.length + 1, tien = f => f.type === 'money';
+      const head = ['STT'].concat(cs.map(f => f.label)), data = rows.map((r, i) => [i + 1].concat(cs.map(f => f.type === 'date' ? U.fmtDate(r[f.k]) : xVal(f, r[f.k]))));
+      const tong = cs.some(tien) ? ['TỔNG CỘNG (' + rows.length + ' dòng)'].concat(cs.map(f => tien(f) ? U.sum(rows, r => U.num(r[f.k])) : '')) : null;
+      if (kieu === 'doc') {
+        UI.xuatWord({ ten: tenTep, tieuDe: 'DANH SÁCH ' + sc.label.toUpperCase(), moTa: moTa ? 'Điều kiện lọc: ' + moTa : '', head, rows: data.concat(tong ? [{ tong: true, cells: tong }] : []), tien: cs.map((f, j) => tien(f) ? j + 1 : -1).filter(j => j > 0) });
+        return a.close(true);
+      }
+      const aoa = [['DANH SÁCH ' + sc.label.toUpperCase()], [moTa ? 'Điều kiện lọc: ' + moTa : 'Toàn bộ dữ liệu trong phần mềm'], ['Xuất ngày ' + U.fmtDate(U.today()) + ' · ' + rows.length + ' dòng'], [], head].concat(data);
+      if (tong) aoa.push(tong);
+      UI.xlsx(tenTep + '-' + UI.stamp() + '.xlsx', [{ name: 'Du lieu', aoa, fmt: '#,##0', merges: [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: n - 1 } })), widths: [6].concat(cs.map(f => ['textarea', 'rows'].includes(f.type) ? 46 : tien(f) ? 18 : f.type === 'date' ? 12 : 22)) }]);
+      UI.toast('Đã xuất ' + rows.length + ' dòng ra Excel.', 'ok'); a.close(true);
+    };
     UI.on(m.body, 'click', '[data-c]', b => { const v = b.dataset.c, d = macDinh(); $$('[data-cots] input', m.body).forEach(i => { i.checked = v === 'all' || (v === 'def' && d.includes(i.value)); }); });
   };
   UI.templateColl = coll => {
