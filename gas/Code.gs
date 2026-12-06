@@ -38,7 +38,7 @@ var TEN_THU_MUC_VB = 'KHTC_So_VAN_BAN_DEN';            // thư mục nhận văn
 var TEN_THU_MUC_DA_DOC = 'Đã đọc';
 var CF_WORKER_MAC_DINH = 'https://rasoatvanban.letunglam1992.workers.dev';
 var QUET_MOI_PHUT = 15, TOI_DA_MOI_LAN = 5, GIU_DA_XU_LY = 60, FILE_TOI_DA_MB = 20;
-var TEN_THU_MUC_SAO_LUU = 'KHTC_So_SAO_LUU', GIU_SAO_LUU = 30;   // sao lưu hằng ngày trên Drive
+var TEN_THU_MUC_SAO_LUU = 'KHTC_So_SAO_LUU', GIU_SAO_LUU = 30, GIU_THANG = 24;   // sao lưu hằng ngày trên Drive: giữ 30 bản gần nhất + bản cuối mỗi tháng trong 24 tháng
 
 /* ======================= Cổng vào ======================= */
 function doPost(e) {
@@ -215,9 +215,15 @@ function saoLuu_(ghiChu) {
   var fd = thuMucSaoLuu_(), ten = 'khtc-so-sao-luu-' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd') + '.json';
   var cu = fd.getFilesByName(ten), text = JSON.stringify(khoThanhGoi_(kho));
   if (cu.hasNext()) cu.next().setContent(text); else fd.createFile(ten, text, 'application/json');
-  // giữ GIU_SAO_LUU bản gần nhất
+  // giữ GIU_SAO_LUU bản gần nhất; bản cũ hơn chỉ giữ bản cuối cùng của mỗi tháng, tối đa GIU_THANG tháng
   var ds = [], it = fd.getFiles(); while (it.hasNext()) { var f = it.next(); if (/^khtc-so-sao-luu-\d{4}-\d{2}-\d{2}\.json$/.test(f.getName())) ds.push(f); }
-  ds.sort(function (a, b) { return a.getName() < b.getName() ? 1 : -1; }).slice(GIU_SAO_LUU).forEach(function (f) { f.setTrashed(true); });
+  var thang = {}, soThang = 0;
+  ds.sort(function (a, b) { return a.getName() < b.getName() ? 1 : -1; }).forEach(function (f, i) {
+    var t = f.getName().slice(16, 23);
+    if (i < GIU_SAO_LUU) { thang[t] = 1; return; }
+    if (!thang[t] && soThang < GIU_THANG) { thang[t] = 1; soThang++; return; }
+    f.setTrashed(true);
+  });
   props_().setProperty('SAO_LUU_LUC', new Date().toISOString());
   return { ok: true, ten: ten, rev: kho.rev, ghiChu: ghiChu || '' };
 }
@@ -236,7 +242,7 @@ function caiSaoLuuTuDong_(on) {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'saoLuuHangNgay') ScriptApp.deleteTrigger(t); });
   if (!on) return 'Đã tắt sao lưu tự động.';
   ScriptApp.newTrigger('saoLuuHangNgay').timeBased().everyDays(1).atHour(23).create();
-  return 'Đã bật sao lưu tự động lúc khoảng 23 giờ hằng ngày, giữ ' + GIU_SAO_LUU + ' bản gần nhất.';
+  return 'Đã bật sao lưu tự động lúc khoảng 23 giờ hằng ngày, giữ ' + GIU_SAO_LUU + ' bản gần nhất và bản cuối mỗi tháng trong ' + GIU_THANG + ' tháng.';
 }
 /** Trigger hằng ngày. */
 function saoLuuHangNgay() { Logger.log(JSON.stringify(saoLuu_('tự động'))); }

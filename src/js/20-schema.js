@@ -52,6 +52,7 @@
     ttMoc: [['chua', 'Chưa thực hiện'], ['dang', 'Đang thực hiện'], ['hoanthanh', 'Đã hoàn thành'], ['khongad', 'Không áp dụng']],
     ttGT: [['nhucau', 'Nhu cầu mua sắm'], ['dutoan', 'Đã duyệt dự toán'], ['trinhkh', 'Đã trình thẩm định KHLCNT'], ['khlcnt', 'Đã duyệt KHLCNT'], ['danglcnt', 'Đang lựa chọn nhà thầu'], ['cokq', 'Đã có kết quả LCNT'], ['dakyhd', 'Đã ký hợp đồng'], ['huy', 'Hủy, không thực hiện']],
     cachTinhTH: [['sau', 'Không tính ngày bắt đầu (Điều 147 BLDS): 01/11 + 30 ngày → 01/12'], ['gom', 'Tính cả ngày bắt đầu: 01/11 + 30 ngày → 30/11']],
+    loaiDotTT: [['tamung', 'Tạm ứng'], ['khoiluong', 'Thanh toán khối lượng'], ['cuoi', 'Thanh toán lần cuối, quyết toán']],
     ttHD: [['dang', 'Đang thực hiện'], ['nghiemthu', 'Đã nghiệm thu'], ['thanhly', 'Đã thanh lý'], ['tamdung', 'Tạm dừng'], ['chamdut', 'Chấm dứt trước hạn']],
     ttCB: [['danglam', 'Đang công tác'], ['nghi', 'Nghỉ, chuyển công tác']],
     // Theo Phụ biểu 0A.01-T.STC "Tổng hợp hiện trạng tài sản nhà, đất"
@@ -452,6 +453,7 @@
       F('baoLanhTUHan', 'Bảo lãnh tạm ứng có hiệu lực đến', 'date'),
       F('baoLanhTH', 'Bảo đảm thực hiện hợp đồng (đồng)', 'money'),
       F('baoLanhTHHan', 'Bảo đảm thực hiện hợp đồng có hiệu lực đến', 'date'),
+      F('keHoachTT', 'Kế hoạch thanh toán theo đợt (theo điều khoản thanh toán của hợp đồng)', 'rows', { cols: [F('dot', 'Đợt', 'text', { required: true }), F('loai', 'Loại', 'select', { opt: 'loaiDotTT', def: 'khoiluong' }), F('ngayDK', 'Ngày dự kiến', 'date'), F('tyLe', 'Tỷ lệ giá trị HĐ (%)', 'percent'), F('soTien', 'Hoặc số tiền (đồng)', 'money'), F('dieuKien', 'Điều kiện thanh toán')] }),
       F('thanhToan', 'Các lần thanh toán', 'rows', { cols: [F('ngay', 'Ngày', 'date', { required: true }), F('soTien', 'Số tiền (đồng)', 'money', { required: true }), F('noiDung', 'Nội dung')] }),
       F('nghiemThu', 'Các lần nghiệm thu', 'rows', { cols: [F('ngay', 'Ngày', 'date', { required: true }), F('noiDung', 'Nội dung, khối lượng'), F('giaTri', 'Giá trị nghiệm thu (đồng)', 'money')] }),
       F('phuLuc', 'Phụ lục hợp đồng', 'rows', { cols: [F('so', 'Số phụ lục', 'text', { required: true }), F('ngay', 'Ngày ký', 'date'), F('noiDung', 'Nội dung'), F('giaTriDC', 'Giá trị tăng (+) / giảm (−) (đồng)', 'money', { signed: true }), F('giaHanDen', 'Gia hạn đến', 'date')] }),

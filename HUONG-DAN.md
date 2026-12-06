@@ -162,7 +162,8 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
   - *Chỉ xem*: xem, lập báo cáo, hỏi Trợ lý AI.
   Nhật ký cập nhật ghi đúng tên người đăng nhập.
 - **Đồng bộ theo từng bản ghi**: mỗi thay đổi vào hàng chờ; phần mềm tự đồng bộ khi mở, mỗi 3 phút và khoảng 15 giây sau khi sửa (có nút *Đồng bộ ngay*). Hai máy cùng sửa một bản ghi: giữ bản sửa sau cùng, ghi vào mục *Xung đột gần đây*. Thay đổi không đủ quyền bị máy chủ từ chối và hoàn tác trên máy. Lần đầu kết nối, toàn bộ dữ liệu trên máy được gửi lên.
-- **Sao lưu Google Drive**: máy chủ chép toàn bộ dữ liệu đã đồng bộ sang thư mục `KHTC_So_SAO_LUU` khoảng 23 giờ hằng ngày (bật ở thẻ *Sao lưu trên Google Drive* hoặc bằng hàm `caiDatVanBanDen`), giữ 30 bản gần nhất. Mỗi bản tải về được, hoặc *Khôi phục…* gộp vào dữ liệu trên máy (có bản chụp trước khi gộp) rồi đồng bộ lên.
+- **Sao lưu Google Drive**: máy chủ chép toàn bộ dữ liệu đã đồng bộ sang thư mục `KHTC_So_SAO_LUU` khoảng 23 giờ hằng ngày (bật ở thẻ *Sao lưu trên Google Drive* hoặc bằng hàm `caiDatVanBanDen`), giữ **30 bản gần nhất và bản cuối cùng của mỗi tháng trong 24 tháng**. Mỗi bản tải về được, hoặc *Khôi phục…* gộp vào dữ liệu trên máy (có bản chụp trước khi gộp) rồi đồng bộ lên.
+- **Khôi phục dữ liệu như một ngày**: thẻ *Sao lưu trên Google Drive* → ô *Xem lại, khôi phục dữ liệu như ngày* → chọn ngày → *Mở bản sao lưu*. Phần mềm lấy bản đúng ngày, không có thì bản gần nhất trước ngày đó (báo rõ ngày của bản dùng), mở màn so sánh để khôi phục toàn bộ hoặc từng nhóm (ví dụ chỉ hợp đồng, chỉ dự toán năm 2026).
 - **Mã bí mật**: lần đầu sửa dòng `var MA_BI_MAT = '…'` rồi triển khai; lần gọi đầu tiên mã được lưu vào Cài đặt dự án → Thuộc tính tập lệnh `MA_BI_MAT`. Các lần cập nhật Code.gs sau chỉ cần **dán đè cả tệp**, không phải sửa dòng này. Muốn đổi mã: sửa Thuộc tính tập lệnh, hoặc sửa dòng trong Code.gs (dòng đã sửa ghi đè mã đã lưu).
 - **Nâng cấp từ bản 2**: dán Code.gs bản 3, Triển khai → Quản lý → Sửa → *Phiên bản mới*; chạy lại `caiDatVanBanDen` một lần để bật sao lưu hằng ngày. Dữ liệu đồng bộ cũ được chuyển sang dạng theo bản ghi tự động.
 
@@ -237,12 +238,51 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
 
 **Tóm tắt cho lãnh đạo** (nhóm Điều hành): một màn hình đọc trên điện thoại — tỷ lệ giải ngân toàn Sở so với mốc, theo đơn vị (chậm nhất trước), 5 nội dung chậm còn nhiều kinh phí nhất, gói thầu và hợp đồng quá hạn, đề xuất xử lý cuối năm. Tài khoản **chỉ xem** mở phần mềm vào thẳng trang này. Cấp cho lãnh đạo: quản lý tạo tài khoản vai trò "Chỉ xem" (mục 4h), lãnh đạo mở `phong-khtc-so.vercel.app` trên điện thoại, đăng nhập, *Thêm vào màn hình chính*.
 
+## 4k. Các chức năng bổ sung (tháng 12/2026)
+
+**Lọc, xuất danh sách** (mọi danh sách: gói thầu, hợp đồng, nhiệm vụ, văn bản, dự toán…)
+- **Lọc theo khoảng thời gian**: chọn trường ngày (ví dụ hạn LCNT, ngày QĐ KHLCNT, ngày QĐ kết quả, ngày ký hợp đồng, thời hạn hợp đồng, hạn bảo lãnh…), chọn nhanh *tháng này, quý này, năm nay, 30 ngày tới…* hoặc gõ từ ngày – đến ngày.
+- **Lọc theo khoảng tiền** (giá gói thầu, giá trị hợp đồng…) và theo tình trạng, cán bộ, dự án.
+- **Lưu bộ lọc**: đặt tên cho tổ hợp điều kiện đang lọc để lần sau chọn lại một lần bấm (lưu trên máy này).
+- **Xuất Excel / Word**: hộp xuất hiện điều kiện đang lọc, cho chọn cột. Word là bảng A4 ngang, Times New Roman, dùng làm phụ lục kèm văn bản. Gói thầu có thêm *nhóm theo QĐ phê duyệt KHLCNT có dòng cộng* và **Báo cáo kết quả LCNT** (tổng hợp theo hình thức, loại gói thầu và bảng chi tiết) — cấu trúc do phần mềm tự đặt, khi báo cáo chính thức cần chép vào đúng mẫu.
+
+**Mức khẩn của cảnh báo** (Bảng điều hành → *Những vấn đề cần quan tâm*)
+- **Đỏ — xử lý ngay**: nhiệm vụ quá hạn, quá hạn lựa chọn nhà thầu, hợp đồng quá thời hạn, bảo lãnh hết hiệu lực, nguy cơ không giải ngân hết dự toán, dự án chậm, giải ngân vốn thấp nhiều. Số trên thanh bên (*Trợ lý điều hành*) chỉ đếm mức Đỏ.
+- **Vàng — cần quan tâm**: sắp đến hạn (trong ngưỡng "sắp hạn", mặc định 7 ngày), hợp đồng sắp hết hạn, đợt thanh toán chậm hoặc đến hạn còn thiếu hồ sơ, văn bản mới quá hạn chưa giao việc.
+- **Xám — lưu ý**: văn bản quá hạn quá ngưỡng tồn đọng (mặc định 30 ngày) mà chưa tạo nhiệm vụ theo dõi — nhãn *Văn bản tồn*. Cần rà soát: giao việc, hoặc đánh dấu đã xử lý / không yêu cầu để cảnh báo tự hết.
+- Các nút lọc *Đỏ / Vàng / Xám* nằm cạnh *Tất cả*. Ngưỡng sửa ở Thiết lập.
+
+**Dự báo giải ngân cuối năm** (Tài chính, giải ngân → thẻ *Dự báo cuối năm*)
+- Dự báo đến **31/12** và đến **31/01 năm sau** (hết thời gian chỉnh lý quyết toán) cho toàn bộ và từng nội dung; lọc theo đơn vị, cán bộ.
+- Cách tính từng nội dung: tốc độ giải ngân khoảng 60 ngày gần nhất (nội dung mới có một kỳ số liệu: bình quân từ đầu năm), giữ nguyên đến 31/12, thêm 31 ngày đến 31/01; không vượt kế hoạch. Số đến 31/01 là **mức trần tham khảo** vì tháng 01 chỉ thanh toán khối lượng thực hiện đến 31/12.
+- Xếp loại: *Nguy cơ cao* (dự báo dưới 80%), *Cần đôn đốc* (80–95%), *Gần hết* (trên 95%), *Giải ngân hết*; xếp theo số có thể còn lại, lớn nhất trước. Cột *NT chưa TT*: khối lượng hợp đồng đã nghiệm thu chưa thanh toán gắn với dòng — có cơ sở thanh toán ngay.
+- Nút **Xuất Excel**. Đây là số để đôn đốc sớm, không phải số liệu báo cáo.
+
+**Tiến độ thanh toán và hồ sơ thanh toán hợp đồng**
+- Sửa hợp đồng → mục *Kế hoạch thanh toán theo đợt*: nhập từng đợt theo điều khoản thanh toán của hợp đồng — tên đợt, loại (tạm ứng / thanh toán khối lượng / thanh toán lần cuối, quyết toán), ngày dự kiến, **tỷ lệ % giá trị hợp đồng hoặc số tiền**, điều kiện thanh toán.
+- Hộp hợp đồng → thẻ **Tiến độ thanh toán**: số tiền từng đợt, lũy kế kế hoạch, tình trạng (*Đã thanh toán, Đã trả một phần, Còn n ngày, Chậm n ngày*). So khớp theo lũy kế: đợt tạm ứng so với ô *Đã tạm ứng*; các đợt khác so với tổng *Các lần thanh toán*.
+- Nút **Hồ sơ thanh toán** (ví dụ 3/5) ở từng đợt: tích *Đã có* hoặc *Không áp dụng* cho từng hồ sơ (bảo lãnh tạm ứng, giấy đề nghị tạm ứng/thanh toán, biên bản nghiệm thu, bảng xác định giá trị khối lượng hoàn thành, hóa đơn, biên bản thanh lý, giấy rút dự toán…). Đây là danh mục tham khảo, cán bộ đối chiếu với yêu cầu của Kho bạc nơi giao dịch.
+- Cảnh báo Vàng khi đợt **quá ngày dự kiến chưa thanh toán đủ**, hoặc **đến hạn trong 7 ngày còn thiếu hồ sơ**; cảnh báo Xám khi **tổng các đợt khác giá trị hợp đồng** sau phụ lục.
+
+**Hợp đồng, bảo lãnh — nhắc theo mốc**: máy chủ gửi thư lúc khoảng 7 giờ hằng ngày khi bảo đảm thực hiện hợp đồng, bảo lãnh tạm ứng hoặc thời hạn hợp đồng còn đúng **30, 15, 7 ngày** hoặc hết hạn hôm nay (bật ô *Nhắc thêm theo mốc* ở thẻ nhắc việc qua email tại Thiết lập; cần Code.gs mới).
+
+**Giải ngân giảm giữa hai kỳ**: Tài chính → *Lịch sử giải ngân* có thẻ các dòng có lũy kế kỳ sau thấp hơn kỳ trước (thường do đơn vị điều chỉnh số hoặc nhập nhầm), kèm xuất Excel để đề nghị đơn vị giải trình.
+
+**Chuẩn hóa tên nhà thầu** (nút *Chuẩn hóa nhà thầu* ở danh sách gói thầu, hợp đồng): gộp các cách viết khác nhau của cùng một nhà thầu (khác dấu, viết tắt "Cty", "TNHH", có/không mã số thuế); xem trước nhóm sẽ gộp, chọn tên giữ lại; có nút **Hoàn tác** trên thông báo ngay sau khi gộp.
+
+**Sức khỏe dữ liệu — kiểm tra định kỳ**: thêm các kiểm tra giải ngân giảm, hợp đồng thiếu hạn bảo lãnh, gói thầu thiếu hạn LCNT, gói đã ký nhưng chưa nhập hợp đồng, tên nhà thầu nhiều cách viết. Cứ 7 ngày phần mềm tự kiểm tra và báo nếu có lỗi mức cao.
+
+**Phân công tham khảo theo TB 444/TB-KHTC**: các đầu mục chức năng có gợi ý cán bộ chủ trì theo Thông báo phân công (hiện ở bảng phân công tại *Chức năng, nhiệm vụ*); người phụ trách Phòng xác nhận hoặc giao lại.
+
+**Lưới thẻ chỉ số**: các thẻ số liệu tự chia đều theo độ rộng màn hình, không còn thẻ nằm lẻ một dòng.
+
 ## 5. Sao lưu, khôi phục
 
 - Dữ liệu nằm trong IndexedDB của **trình duyệt trên máy đang dùng**. Xóa dữ liệu duyệt web, dùng cửa sổ ẩn danh, đổi trình duyệt hoặc đổi máy sẽ không thấy dữ liệu.
 - **Sao lưu**: nút mũi tên ở thanh trên, hoặc Thiết lập → Sao lưu. Tệp JSON chứa toàn bộ dữ liệu, cấu hình và (tùy chọn) tệp đính kèm. Nên sao lưu hằng tuần; phần mềm nhắc khi quá 7 ngày.
 - **Khôi phục**: Thiết lập → "gộp" (giữ bản sửa sau cùng của từng bản ghi) hoặc "thay toàn bộ". Tệp sai định dạng bị từ chối.
 - Trước mỗi thao tác lớn (khôi phục, nhập lại biểu dự toán, tải đồng bộ, xóa toàn bộ, ghi số quyết toán…) phần mềm tự chụp một bản; giữ **6 bản** gần nhất tại Thiết lập.
+- **Sao lưu Google Drive** (khi đã nối máy chủ, mục 4h): tự động hằng ngày, chọn ngày cần xem lại để khôi phục; bản sao lưu trên Drive không phụ thuộc máy đang dùng.
 - **Khôi phục từng phần**: mỗi bản chụp và mỗi bản sao lưu Drive có nút *Xem khác biệt, khôi phục từng phần*: so với dữ liệu hiện tại theo nhóm (dự toán từng năm, gói thầu, hợp đồng, quyết định…), hiện số bản ghi sẽ thêm lại, xóa, đổi về, tổng được sử dụng và đã giải ngân trước/sau; chỉ khôi phục nhóm được tích (ví dụ đưa dự toán năm 2026 về trước lần nhập biểu, giữ nguyên hợp đồng). Thao tác ghi vào nhật ký và đồng bộ lên máy chủ như bình thường.
 - Mỗi danh sách đều có **Xuất Excel / Nhập Excel** (có tệp mẫu, báo dòng lỗi và dòng trùng trước khi ghi).
 
@@ -297,3 +337,6 @@ Bản ghi kéo về có nhãn nguồn và nút mở lại đúng phần mềm g�
 10. **Biểu giải ngân 18/11/2026 (bản 26/11)**: Chi cục Chăn nuôi, Thú y và Thủy sản — "Kinh phí mua trang phục kiểm dịch" đã giải ngân 49.675.000 đồng, vượt dự toán 36.000.000 đồng.
 11. **Nguồn kinh phí chưa rõ căn cứ**: khoản 1,5 tỷ "khoanh định khu vực cấm" (QĐ 580); khoản 683,5 triệu (QĐ 2836) có trừ vào 25,6 tỷ chuyển đổi số chưa phân bổ; nguồn phân bổ 61,09 tỷ Loại 250/280.
 12. **Căn cứ văn bản cuối năm** (chuyển nguồn, hủy dự toán) để trong ngoặc vuông — cần ghi đúng văn bản hiện hành và hướng dẫn khóa sổ của năm.
+13. **Danh mục hồ sơ thanh toán** từng đợt (mục 4k) là danh mục tham khảo thường dùng; cần đối chiếu yêu cầu hồ sơ kiểm soát chi của Kho bạc nơi giao dịch (chi thường xuyên, vốn đầu tư công) và báo lại để chỉnh.
+14. **Báo cáo kết quả LCNT** đang dùng cấu trúc tự đặt — cần mẫu báo cáo công tác đấu thầu chính thức để thay.
+15. **Người phụ trách đầu mục 1.10a, 1.10b, 4.1.b3**: TB 444/TB-KHTC chưa phân công.

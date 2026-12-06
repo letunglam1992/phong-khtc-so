@@ -715,12 +715,47 @@
     if (o.ntChuaTT > 0.5 && chuaTL) o.canhBao.push({ sev: 1, t: 'Đã nghiệm thu ' + U.fmtShort(o.ntChuaTT) + ' chưa thanh toán' });
     if (U.num(h.tamUng) > tt + 0.5 && dang) o.tamUngCao = true;
     const gtt = h.goiThauId && S.get('goithau', h.goiThauId), giaTT = gtt ? U.num(gtt.giaThuongThao) : 0;
+    if (dang || h.trangThai === 'nghiemthu') L.hdTT(h, o).canhBao.forEach(c => o.canhBao.push(c));
     if (giaTT > 0 && U.num(h.giaTri) > 0 && Math.abs(U.num(h.giaTri) - giaTT) > 0.5) o.canhBao.push({ sev: 2, t: 'Giá trị hợp đồng ký (' + U.fmtMoney(h.giaTri) + ') khác giá sau thương thảo (' + U.fmtMoney(giaTT) + '), chênh ' + U.fmtMoney(U.num(h.giaTri) - giaTT) + ' đồng' });
     return o;
   };
 
+  /* B1, B2. Tiến độ thanh toán theo đợt và hồ sơ thanh toán của hợp đồng.
+     Số tiền đợt = "số tiền" nếu có, không thì tỷ lệ × giá trị hợp đồng sau phụ lục.
+     So khớp theo lũy kế: đợt tạm ứng so với "Đã tạm ứng"; các đợt còn lại so với tổng "Các lần thanh toán". */
+  L.HS_TT = {
+    tamung: [['bl', 'Bảo lãnh tạm ứng (nếu hợp đồng quy định)'], ['dntu', 'Giấy đề nghị tạm ứng'], ['hd', 'Hợp đồng, phụ lục gửi Kho bạc (lần đầu)'], ['rut', 'Giấy rút dự toán / ủy nhiệm chi']],
+    khoiluong: [['bbnt', 'Biên bản nghiệm thu khối lượng, sản phẩm'], ['bxd', 'Bảng xác định giá trị khối lượng hoàn thành'], ['dntt', 'Giấy đề nghị thanh toán (kèm thu hồi tạm ứng nếu có)'], ['hdon', 'Hóa đơn'], ['rut', 'Giấy rút dự toán / ủy nhiệm chi']],
+    cuoi: [['bbnt', 'Biên bản nghiệm thu hoàn thành, bàn giao'], ['bxd', 'Bảng xác định giá trị khối lượng hoàn thành'], ['qt', 'Giá trị quyết toán hợp đồng'], ['tl', 'Biên bản thanh lý hợp đồng'], ['dntt', 'Giấy đề nghị thanh toán'], ['hdon', 'Hóa đơn'], ['rut', 'Giấy rút dự toán / ủy nhiệm chi']]
+  };
+  L.hdDotKey = d => U.norm(d.dot || '') || '_';
+  L.hdTT = (h, x) => {
+    x = x || L.hd(h);
+    const today = U.today(), gt = x.giaTriHL, tu = U.num(h.tamUng), tt = x.thanhToan, hs = h.hsTT || {}, out = { dots: [], canhBao: [], tongKH: 0 };
+    let lkTU = 0, lkTT = 0;
+    (h.keHoachTT || []).slice().sort((a, b) => (a.ngayDK || '9') < (b.ngayDK || '9') ? -1 : 1).forEach(d => {
+      const loai = d.loai || 'khoiluong', tien = U.num(d.soTien) > 0 ? U.num(d.soTien) : gt * U.num(d.tyLe) / 100;
+      out.tongKH += tien;
+      const lk = loai === 'tamung' ? (lkTU += tien) : (lkTT += tien), daTra = loai === 'tamung' ? tu : tt;
+      const xong = tien > 0 && daTra >= lk - 0.5, mot = Math.max(0, Math.min(tien, daTra - (lk - tien)));
+      const ds = L.HS_TT[loai] || [], tick = hs[L.hdDotKey(d)] || {}, du = ds.filter(c => tick[c[0]]).length;
+      const o = { d, loai, tien, lk, daTra: mot, xong, hsDu: du, hsCan: ds.length, hsThieu: ds.filter(c => !tick[c[0]]).map(c => c[1]) };
+      if (!xong && U.isISO(d.ngayDK)) { const left = U.diffDays(d.ngayDK, today); if (left < 0) { o.cham = -left; o.st = 'quahan'; } else if (left <= A.nguong('sapHan')) { o.sap = left; o.st = 'saphan'; } }
+      o.st = xong ? 'hoanthanh' : o.st || 'chua';
+      o.label = xong ? 'Đã thanh toán' : o.cham ? 'Chậm ' + o.cham + ' ngày' : o.sap !== undefined ? (o.sap ? 'Còn ' + o.sap + ' ngày' : 'Đến hạn hôm nay') : mot > 0.5 ? 'Đã trả một phần' : 'Chưa đến hạn';
+      out.dots.push(o);
+      const ten = 'Thanh toán ' + (d.dot || '') + ' (' + U.fmtShort(tien) + ')';
+      if (o.cham) out.canhBao.push({ sev: 2, t: ten + ' chậm ' + o.cham + ' ngày so với kế hoạch (' + U.fmtDate(d.ngayDK) + ')' + (o.hsThieu.length ? '; còn thiếu ' + o.hsThieu.length + ' hồ sơ' : '') });
+      else if (o.sap !== undefined && o.hsThieu.length) out.canhBao.push({ sev: 2, t: ten + ' đến hạn ' + U.fmtDate(d.ngayDK) + ', còn thiếu ' + (o.hsThieu.length > 2 ? o.hsThieu.length + ' hồ sơ' : 'hồ sơ: ' + o.hsThieu.join('; ')) });
+    });
+    if (out.dots.length && gt > 0 && Math.abs(out.tongKH - gt) > Math.max(1, gt * 0.001)) out.canhBao.push({ sev: 1, t: 'Tổng kế hoạch thanh toán các đợt (' + U.fmtMoney(out.tongKH) + ') khác giá trị hợp đồng (' + U.fmtMoney(gt) + '), chênh ' + U.fmtMoney(out.tongKH - gt) + ' đồng' });
+    return out;
+  };
+
   /* ================= CẢNH BÁO TỔNG HỢP ================= */
-  // sev: 3 = cần xử lý ngay, 2 = cần quan tâm, 1 = lưu ý
+  // sev: 3 = Đỏ, cần xử lý ngay (quá hạn có hệ quả: nhiệm vụ, hạn LCNT, hợp đồng, bảo lãnh, giải ngân chậm, dự án chậm)
+  //      2 = Vàng, cần quan tâm (đến hạn trong ngưỡng sapHan, văn bản mới quá hạn chưa giao việc)
+  //      1 = Xám, lưu ý (văn bản tồn đọng lâu chưa giao việc, hồ sơ còn thiếu)
   L.alerts = y => {
     const out = [], add = (sev, loai, title, detail, coll, id, extra) => out.push(Object.assign({ sev, loai, title, detail, coll, id }, extra || {}));
     const nvAll = L.nvOfYear(y), nvs = nvAll.filter(t => !t.ext);
@@ -736,7 +771,7 @@
       else {
         const td = L.tonDong(t); if (td) add(2, 'tondong', t.ten, 'Tồn đọng: ' + td.why + '; chủ trì: ' + who, 'nhiemvu', t.id, { days: td.days });
         const nc = L.nguyCo(t); if (nc) add(2, 'nguyco', t.ten, 'Nguy cơ không hoàn thành: ' + nc + '; chủ trì: ' + who, 'nhiemvu', t.id);
-        else if (v.st === 'saphan') add(1, 'saphan', t.ten, (v.left === 0 ? 'Đến hạn hôm nay' : 'Còn ' + v.left + ' ngày') + ' (hạn ' + U.fmtDate(t.han) + '); chủ trì: ' + who, 'nhiemvu', t.id, { days: v.left });
+        else if (v.st === 'saphan') add(2, 'saphan', t.ten, (v.left === 0 ? 'Đến hạn hôm nay' : 'Còn ' + v.left + ' ngày') + ' (hạn ' + U.fmtDate(t.han) + '); chủ trì: ' + who, 'nhiemvu', t.id, { days: v.left });
       }
       if (!t.chuTriId) add(2, 'chuapc', t.ten, 'Nhiệm vụ chưa có cán bộ chủ trì' + (t.han ? ' (hạn ' + U.fmtDate(t.han) + ')' : ''), 'nhiemvu', t.id);
       if (t.xinYKien) add(2, 'xinykien', t.ten, 'Cần xin ý kiến lãnh đạo: ' + (U.trunc(t.ndXinYKien, 140) || '(chưa ghi nội dung)'), 'nhiemvu', t.id);
@@ -744,8 +779,9 @@
     S.all('vanban').forEach(v => {
       if (y && U.yearOf(v.ngayBanHanh) && U.yearOf(v.ngayBanHanh) !== y && !(U.yearOf(v.han) === y)) return;
       const x = L.vb(v); if (x.derived) return;      // đã theo dõi qua nhiệm vụ liên kết
-      if (x.over) add(3, 'quahan', 'Văn bản ' + v.soKyHieu + ': ' + U.trunc(v.trichYeu, 110), 'Quá hạn ' + x.late + ' ngày, chưa tạo nhiệm vụ theo dõi', 'vanban', v.id, { days: x.late });
-      else if (x.near) add(1, 'saphan', 'Văn bản ' + v.soKyHieu + ': ' + U.trunc(v.trichYeu, 110), x.label + ', chưa tạo nhiệm vụ theo dõi', 'vanban', v.id);
+      // Văn bản chưa giao việc: không tính là việc khẩn (tránh báo động tràn lan); quá ngưỡng tồn đọng → Xám, đề nghị rà soát đóng
+      if (x.over) { const lau = x.late > A.nguong('tonDong'); add(lau ? 1 : 2, lau ? 'vbton' : 'quahan', 'Văn bản ' + v.soKyHieu + ': ' + U.trunc(v.trichYeu, 110), 'Quá hạn ' + x.late + ' ngày, chưa tạo nhiệm vụ theo dõi' + (lau ? ' — rà soát: giao việc, hoặc đánh dấu đã xử lý/không yêu cầu' : ''), 'vanban', v.id, { days: x.late }); }
+      else if (x.near) add(2, 'saphan', 'Văn bản ' + v.soKyHieu + ': ' + U.trunc(v.trichYeu, 110), x.label + ', chưa tạo nhiệm vụ theo dõi', 'vanban', v.id);
     });
     L.daOfYear(y).filter(d => !d.ext).forEach(d => {
       const x = L.da(d);
@@ -760,7 +796,7 @@
       else if (o.thapSoTienDo) add(2, 'gnthap', ten, 'Giải ngân ' + U.fmtPct(o.tyLe || 0) + ' thấp hơn tiến độ thực hiện dự án (' + U.num(d.tienDo) + '%)', 'von', o.v.id);
       if (U.num(o.v.nhuCauDC) !== 0) add(1, 'xinykien', ten, 'Có nhu cầu điều chỉnh vốn: ' + (o.v.nhuCauDC > 0 ? 'tăng ' : 'giảm ') + U.fmtMoney(Math.abs(o.v.nhuCauDC)) + ' đồng', 'von', o.v.id);
     });
-    S.all('goithau').forEach(g => { const x = L.gt(g); if (x.over) add(3, 'dauthau', g.ten, x.note, 'goithau', g.id); else if (x.near) add(1, 'dauthau', g.ten, x.note, 'goithau', g.id); if (x.chuaHD) add(1, 'dauthau', g.ten, 'Đã có kết quả lựa chọn nhà thầu nhưng chưa nhập hợp đồng', 'goithau', g.id); });
+    S.all('goithau').forEach(g => { const x = L.gt(g); if (x.over) add(3, 'dauthau', g.ten, x.note, 'goithau', g.id); else if (x.near) add(2, 'dauthau', g.ten, x.note, 'goithau', g.id); if (x.chuaHD) add(1, 'dauthau', g.ten, 'Đã có kết quả lựa chọn nhà thầu nhưng chưa nhập hợp đồng', 'goithau', g.id); });
     S.all('hopdong').forEach(h => { const x = L.hd(h), ten = 'Hợp đồng ' + h.so + (h.ten ? ': ' + U.trunc(h.ten, 90) : ''); if (x.over) add(3, 'hopdong', ten, x.note + ' (hạn ' + U.fmtDate(x.han) + (x.giaHan ? ', đã gia hạn' : '') + ')', 'hopdong', h.id); else if (x.near) add(2, 'hopdong', ten, x.note + ' (hạn ' + U.fmtDate(x.han) + ')', 'hopdong', h.id); else if (x.chuaThanhLy) add(1, 'hopdong', ten, x.note, 'hopdong', h.id); x.canhBao.forEach(c => add(c.sev, 'hopdong', ten, c.t, 'hopdong', h.id)); });
     // Tài sản nhà, đất: tổng hợp hồ sơ pháp lý, hiện trạng sử dụng
     const nd = S.all('taisan').filter(L.isNhaDat), ns = L.ndStats(nd);
@@ -773,7 +809,8 @@
     if (dmChua.length) add(2, 'dmchuapc', dmChua.length + ' đầu mục chức năng, nhiệm vụ chưa phân công cán bộ chủ trì', 'Trên tổng số ' + S.all('danhmuc').filter(d => d.loai !== 'noibo').length + ' đầu mục theo ' + A.Seed.QD + '. Mã: ' + dmChua.slice(0, 12).map(d => d.ma).join(', ') + (dmChua.length > 12 ? '…' : ''), 'route', 'canbo');
     return out.sort((a, b) => (b.sev - a.sev) || ((b.days || 0) - (a.days || 0)));
   };
-  L.ALERT_LABEL = { quahan: 'Quá hạn', tondong: 'Tồn đọng', saphan: 'Sắp đến hạn', nguyco: 'Nguy cơ', chuapc: 'Chưa phân công', xinykien: 'Xin ý kiến', dacham: 'Dự án chậm', danguyco: 'Dự án có nguy cơ', gnthap: 'Giải ngân thấp', dauthau: 'Đấu thầu', hopdong: 'Hợp đồng', quyettoan: 'Quyết toán', dmchuapc: 'Phân công', nhadat: 'Nhà, đất', ngoai: 'Phần mềm khác', giaingan: 'Giải ngân' };
+  L.ALERT_LABEL = { quahan: 'Quá hạn', tondong: 'Tồn đọng', saphan: 'Sắp đến hạn', nguyco: 'Nguy cơ', chuapc: 'Chưa phân công', xinykien: 'Xin ý kiến', dacham: 'Dự án chậm', danguyco: 'Dự án có nguy cơ', gnthap: 'Giải ngân thấp', dauthau: 'Đấu thầu', hopdong: 'Hợp đồng', quyettoan: 'Quyết toán', dmchuapc: 'Phân công', nhadat: 'Nhà, đất', ngoai: 'Phần mềm khác', giaingan: 'Giải ngân', vbton: 'Văn bản tồn' };
+  L.MUC_KHAN = { 3: 'Đỏ', 2: 'Vàng', 1: 'Xám' };
 
   /* ================= TRỢ LÝ ĐIỀU HÀNH (theo luật, có căn cứ) ================= */
   L.assistant = y => {

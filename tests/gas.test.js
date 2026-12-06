@@ -189,3 +189,16 @@ test('nhắc việc thứ Hai: bật trigger, gửi bản tổng hợp và thư 
   e.mails.length = 0; const t = e.post({ action: 'remindTest' }); assert.deepEqual(e.mails.map(m => m.to), ['tp@x.vn']); assert.equal(t.ok, true);
   e.post({ action: 'remindSet', on: false }); assert.ok(!e.triggers.some(t => t.getHandlerFunction() === 'nhacViecThuHai'));
 });
+test('sao lưu: ngoài 30 bản gần nhất giữ bản cuối mỗi tháng, tối đa 24 tháng', () => {
+  const e = env({ ngay: '2026-11-14' });
+  e.post({ action: 'syncDelta', since: 0, changes: [{ c: 'nhiemvu', v: rec('n1', 'Việc', 't') }] });
+  e.post({ action: 'backupNow' });
+  const fd = e.folders.find(f => f.name === 'KHTC_So_SAO_LUU'), p2 = n => String(n).padStart(2, '0');
+  for (let i = 1; i <= 31; i++) e.mk('khtc-so-sao-luu-2026-10-' + p2(i) + '.json', '{}', 'application/json', fd);      // 31 bản tháng 10
+  for (let m = 0; m < 30; m++) { const y = 2026 - Math.floor((m + 3) / 12), mo = 12 - ((m + 3) % 12); [5, 20].forEach(d => e.mk('khtc-so-sao-luu-' + y + '-' + p2(mo) + '-' + p2(d) + '.json', '{}', 'application/json', fd)); }   // 30 tháng trước đó, mỗi tháng 2 bản
+  e.post({ action: 'backupNow' });
+  const con = e.files.filter(f => f.folder === fd && !f.trashed).map(f => f.name.slice(16, 26)).sort().reverse();
+  assert.equal(con.length, 30 + 24, '30 bản gần nhất + 24 bản cuối tháng');
+  assert.ok(con.includes('2026-09-20') && !con.includes('2026-09-05'), 'giữ bản cuối tháng 9');
+  assert.ok(con.includes('2024-10-20') && !con.includes('2024-09-20'), 'không quá 24 tháng');
+});

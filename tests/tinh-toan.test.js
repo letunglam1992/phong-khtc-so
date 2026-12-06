@@ -235,3 +235,33 @@ test('nhắc mốc: bảo lãnh, hợp đồng còn đúng 30, 15, 7 ngày hoặ
   assert.deepEqual(m.hd.map(x => [x.ten, x.con]), [['03', 0], ['01', 15]]);
   assert.equal(NhacViec.thuMoc(m, { today: '2026-12-04' }).soViec, 4);
 });
+
+test('dự báo cuối năm (C1): từng dòng theo tốc độ 60 ngày gần nhất, đến 31/12 và 31/01, không vượt kế hoạch', () => {
+  lam(); S.put('donvi', { id: 'dv1', ten: 'VP Sở' });
+  // A: 01/09 = 100, 31/10 = 160 → 60 tr/60 ngày = 1 tr/ngày; còn 61 ngày đến 31/12 → 221; thêm 31 ngày → 252
+  ns('a', { noiDung: 'A', duToan: 400 * ty, giaiNgan: 160 * ty, gnHist: [{ ngay: '2026-09-01', giaiNgan: 100 * ty }, { ngay: '2026-10-31', giaiNgan: 160 * ty }] });
+  // B: tốc độ cao, chạm trần kế hoạch
+  ns('b', { noiDung: 'B', duToan: 100 * ty, giaiNgan: 90 * ty, gnHist: [{ ngay: '2026-09-01', giaiNgan: 30 * ty }, { ngay: '2026-10-31', giaiNgan: 90 * ty }] });
+  const d = L.gnDuBao(2026, {}), a = d.rows.find(x => x.r.id === 'a'), b = d.rows.find(x => x.r.id === 'b');
+  gan(a.tocDo, 1 * ty, 1); gan(a.db12, 221 * ty, 1); gan(a.db01, 252 * ty, 1); assert.equal(a.muc, 'cao');   // 63% < 80%
+  gan(b.db12, 100 * ty, 1); gan(b.db01, 100 * ty, 1); assert.equal(b.muc, 'dat');
+  assert.equal(d.ngayThem01, 31); assert.ok(d.duBao01 >= d.duBao12 && d.duBao01 <= 500 * ty);
+  assert.equal(d.rows[0].r.id, 'a');   // xếp theo phần có thể còn lại lớn nhất
+});
+
+test('tiến độ thanh toán (B1, B2): số tiền theo tỷ lệ, so khớp lũy kế, chậm, thiếu hồ sơ, tổng lệch giá trị HĐ', () => {
+  lam();
+  const h = { id: 'h1', so: '01/HĐ', giaTri: 1000 * ty, trangThai: 'dang', tamUng: 300 * ty, thanhToan: [{ ngay: '2026-10-01', soTien: 200 * ty }],
+    keHoachTT: [{ dot: 'Tạm ứng', loai: 'tamung', ngayDK: '2026-03-01', tyLe: 30 },
+      { dot: 'Đợt 1', loai: 'khoiluong', ngayDK: '2026-10-01', tyLe: 40 },          // 400 tr; mới trả 200 → chậm 44 ngày (01/10 → 14/11)
+      { dot: 'Đợt 2', loai: 'cuoi', ngayDK: '2026-11-20', soTien: 200 * ty }],       // còn 6 ngày, chưa có hồ sơ → nhắc
+    hsTT: { 'dot 1': { bbnt: 'co', bxd: 'co', dntt: 'co', hdon: 'ko', rut: 'co' } } };
+  S.put('hopdong', h);
+  const t = L.hdTT(h), [tu, d1, d2] = t.dots;
+  assert.equal(tu.xong, true); gan(tu.tien, 300 * ty);
+  gan(d1.tien, 400 * ty); gan(d1.daTra, 200 * ty); assert.equal(d1.cham, 44); assert.equal(d1.hsDu, 5);
+  assert.equal(d2.sap, 6); assert.equal(d2.hsDu, 0); gan(d2.lk, 600 * ty);
+  gan(t.tongKH, 900 * ty);
+  assert.equal(t.canhBao.length, 3);   // đợt 1 chậm, đợt 2 thiếu hồ sơ, tổng 900 ≠ 1.000
+  assert.ok(L.hd(h).canhBao.some(c => /chậm 44 ngày/.test(c.t)));
+});

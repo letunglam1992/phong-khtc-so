@@ -154,6 +154,11 @@ a{color:var(--accent)}
 
 /* ---------- KPI ---------- */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px}
+/* Lưới thẻ chỉ số chia đều theo số thẻ, không để thẻ nào nằm lẻ một dòng */
+.kpis:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpis:has(>:nth-child(7):last-child),.kpis:has(>:nth-child(8):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}.kpis:has(>:nth-child(7):last-child)>:first-child{grid-column:span 2}
+@media (min-width:901px) and (max-width:1279px){.kpis:has(>:nth-child(5):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}.kpis:has(>:nth-child(5):last-child)>:first-child{grid-column:span 2}}
+@media (min-width:1560px){.kpis:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}.kpis:has(>:nth-child(7):last-child){grid-template-columns:repeat(7,minmax(0,1fr))}.kpis:has(>:nth-child(7):last-child)>:first-child{grid-column:auto}}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px 14px;box-shadow:var(--sh1);text-align:left;cursor:pointer;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:2px;min-width:0}
 .kpi::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--kc,var(--idle))}
 .kpi:hover{box-shadow:var(--sh2);border-color:var(--border-strong)}
@@ -177,7 +182,8 @@ a{color:var(--accent)}
 .issue:first-child{border-top:0}
 .issue:hover{background:var(--hover)}
 .issue .lv{width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--idle)}
-.issue.s3 .lv{background:var(--bad);box-shadow:0 0 0 4px var(--bad-bg)}.issue.s2 .lv{background:var(--warn)}.issue.s1 .lv{background:var(--info)}
+.issue.s3 .lv{background:var(--bad);box-shadow:0 0 0 4px var(--bad-bg)}.issue.s2 .lv{background:var(--warn)}.issue.s1 .lv{background:var(--idle)}
+.seg button[data-seg=ngay]::before,.seg button[data-seg=vang]::before,.seg button[data-seg=xam]::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--bad)}.seg button[data-seg=vang]::before{background:var(--warn)}.seg button[data-seg=xam]::before{background:var(--idle)}
 .issue .t{font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .issue .d{font-size:12.5px;color:var(--soft)}
 .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-md);padding:3px;gap:2px;flex-wrap:wrap}
@@ -378,7 +384,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   .content{padding:16px 16px 72px}
   .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
   .form{grid-template-columns:minmax(0,1fr)}
-  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpis,.kpis:has(>:nth-child(6):last-child),.kpis:has(>:nth-child(7):last-child),.kpis:has(>:nth-child(8):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpis:has(>:last-child:nth-child(odd))>:first-child{grid-column:span 2}
   .kpi .k-v{font-size:23px}
   .tbtn.search{min-width:0;width:40px;padding:0;justify-content:center}.tbtn.search span,.tbtn kbd{display:none}
   .toolbar .sel{flex:1 1 44%;min-width:0}.toolbar .search{flex:1 1 100%;max-width:none}.toolbar .sp{display:none}

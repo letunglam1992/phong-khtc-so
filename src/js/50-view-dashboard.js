@@ -7,7 +7,7 @@
   A.views = A.views || {};
   const P = UI.PAL;
 
-  const issueHtml = a => '<button class="issue s' + a.sev + '" data-go="' + e(a.coll + ':' + a.id) + '"><span class="lv" aria-hidden="true"></span><span><span class="t">' + e(a.title) + '</span><span class="d">' + e(a.detail) + '</span></span><span class="tag">' + e(L.ALERT_LABEL[a.loai] || '') + '</span></button>';
+  const issueHtml = a => '<button class="issue s' + a.sev + '" data-go="' + e(a.coll + ':' + a.id) + '"><span class="lv" title="Mức ' + (L.MUC_KHAN[a.sev] || '') + '" aria-hidden="true"></span><span><span class="t">' + e(a.title) + '</span><span class="d">' + e(a.detail) + '</span></span><span class="tag">' + e(L.ALERT_LABEL[a.loai] || '') + '</span></button>';
   const bindGo = root => UI.on(root, 'click', '[data-go]', t => { const v = t.dataset.go, i = v.indexOf(':'), c = v.slice(0, i), id = v.slice(i + 1); if (c === 'route') A.go(id); else if (c === 'link') { if (id) window.open(id, '_blank', 'noopener'); } else A.open(c, id); });
   A.issueHtml = issueHtml; A.bindGo = bindGo;
 
@@ -25,8 +25,8 @@
       const ts = S.all('taisan'), kk = L.kkKys && L.kkKys().length ? L.kkLatest() : null, vbd = A.VBD ? (A.VBD.state && A.VBD.state.items ? A.VBD.state.items.filter(x => x.status === 'cho_duyet').length : 0) + S.all('vbden').filter(x => x.status === 'cho_duyet').length : 0;
       const noData = !S.count('ngansach') && !S.count('goithau') && !S.count('hopdong') && !S.count('taisan') && !S.count('von');
       const ASF = A.vs.dashAl || (A.vs.dashAl = { f: 'all' });
-      const groups = { all: al, ngay: al.filter(a => a.sev === 3), tc: al.filter(a => ['giaingan', 'gnthap', 'quyettoan'].includes(a.loai)), dt: al.filter(a => ['dauthau', 'hopdong'].includes(a.loai)), ts: al.filter(a => ['nhadat', 'kiemke', 'taisan'].includes(a.loai)), ngoai: al.filter(a => a.loai === 'ngoai'), khac: al.filter(a => !['giaingan', 'gnthap', 'quyettoan', 'dauthau', 'hopdong', 'nhadat', 'kiemke', 'taisan', 'ngoai'].includes(a.loai)) };
-      const segs = [['all', 'Tất cả'], ['ngay', 'Cần xử lý ngay'], ['tc', 'Tài chính, giải ngân'], ['dt', 'Đấu thầu, hợp đồng'], ['ts', 'Tài sản'], ['ngoai', 'Phần mềm khác'], ['khac', 'Việc khác']].filter(s => s[0] === 'all' || groups[s[0]].length);
+      const groups = { all: al, ngay: al.filter(a => a.sev === 3), vang: al.filter(a => a.sev === 2), xam: al.filter(a => a.sev === 1), tc: al.filter(a => ['giaingan', 'gnthap', 'quyettoan'].includes(a.loai)), dt: al.filter(a => ['dauthau', 'hopdong'].includes(a.loai)), ts: al.filter(a => ['nhadat', 'kiemke', 'taisan'].includes(a.loai)), ngoai: al.filter(a => a.loai === 'ngoai'), khac: al.filter(a => !['giaingan', 'gnthap', 'quyettoan', 'dauthau', 'hopdong', 'nhadat', 'kiemke', 'taisan', 'ngoai'].includes(a.loai)) };
+      const segs = [['all', 'Tất cả'], ['ngay', 'Đỏ · xử lý ngay'], ['vang', 'Vàng · cần quan tâm'], ['xam', 'Xám · lưu ý'], ['tc', 'Tài chính, giải ngân'], ['dt', 'Đấu thầu, hợp đồng'], ['ts', 'Tài sản'], ['ngoai', 'Phần mềm khác'], ['khac', 'Việc khác']].filter(s => s[0] === 'all' || groups[s[0]].length);
       if (!segs.some(s => s[0] === ASF.f)) ASF.f = 'all';
 
       let h = '';
