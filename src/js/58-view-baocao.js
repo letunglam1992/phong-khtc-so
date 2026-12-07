@@ -145,6 +145,14 @@
     },
     canbo(d, P) {
       const y = +P.to.slice(0, 4), nvs = L.nvOfYear(y), rows = L.canBoStats(nvs).filter(r => !P.cb || r.c.id === P.cb), dms = S.all('danhmuc');
+      // Mục 9: bảng tổng hợp việc quá hạn, giải ngân, hợp đồng, gói thầu theo cán bộ (tình trạng tại ngày lập báo cáo)
+      const th = L.cbTongHop(y).filter(o => !P.cb || o.id === P.cb), cg = k => U.sum(th, o => o[k]);
+      d.h3('Tổng hợp theo cán bộ năm ' + y + ' (tình trạng tại ngày ' + U.fmtDate(U.today()) + ')');
+      d.table('Tong hop theo can bo', [{ t: 'Cán bộ', w: 24 }, N('Nhiệm vụ đang mở'), N('Nhiệm vụ quá hạn'), N('Kinh phí phụ trách'), N('Đã giải ngân'), PC('Tỷ lệ giải ngân'), N('Nội dung nguy cơ cao'), N('Có thể còn lại 31/01'), N('Hợp đồng đang thực hiện'), N('Giá trị hợp đồng'), N('HĐ quá hạn'), N('HĐ cần xử lý'), N('Gói thầu chưa ký HĐ'), N('Gói thầu quá hạn LCNT')],
+        th.map(o => [o.ten, o.nvMo, o.nvQH, o.tong, o.gn, o.tyLe === null ? '' : o.tyLe, o.nc, o.ncTien, o.hd, o.hdGT, o.hdQH, o.hdCB, o.gt, o.gtQH]),
+        ['Cộng', cg('nvMo'), cg('nvQH'), cg('tong'), cg('gn'), cg('tong') > 0 ? cg('gn') / cg('tong') * 100 : '', cg('nc'), cg('ncTien'), cg('hd'), cg('hdGT'), cg('hdQH'), cg('hdCB'), cg('gt'), cg('gtQH')]);
+      const qh = th.filter(o => o.viec.length); if (qh.length) { d.h3('Việc quá hạn theo cán bộ'); qh.forEach(o => d.li([o.ten + ' (' + o.viec.length + '): ' + o.viec.slice(0, 12).join('; ') + (o.viec.length > 12 ? '; … và ' + (o.viec.length - 12) + ' việc khác' : '') + '.'])); }
+      d.h3('Tiến độ nhiệm vụ theo cán bộ');
       d.table('Tien do theo can bo', [{ t: 'Cán bộ', w: 26 }, N('Chức năng chủ trì'), N('Nhiệm vụ chủ trì'), N('Phối hợp'), N('Hoàn thành'), N('Đang thực hiện'), N('Chưa triển khai'), N('Quá hạn'), PC('Tỷ lệ đúng hạn')], rows.map(r => [r.c.hoTen, dms.filter(x => x.chuTriId === r.c.id).length, r.s.tong, r.phoiHop, r.s.hoanthanh, r.s.dang, r.s.chua, r.s.quahan, r.tyLeDungHan === null ? '' : r.tyLeDungHan]));
       rows.forEach(r => { const l = nvs.filter(t => t.chuTriId === r.c.id && L.open(t)).sort((a, b) => U.cmp(a.han, b.han)); if (!l.length && !P.cb) return; d.h3(r.c.hoTen + ' — ' + l.length + ' nhiệm vụ đang mở'); d.table('NV ' + (r.c.tenGoi || r.c.hoTen), [{ t: 'Nhiệm vụ', w: 60 }, { t: 'Thời hạn', w: 12 }, N('Tiến độ (%)'), { t: 'Tình trạng', w: 22 }], l.map(t => [t.ten, t.han ? U.fmtDate(t.han) : 'Không hạn', U.num(t.tienDo), L.nv(t).label])); });
       const cp = nvs.filter(t => !t.chuTriId && L.open(t)); if (cp.length && !P.cb) { d.h3('Nhiệm vụ chưa phân công (' + cp.length + ')'); d.li(cp.map(t => t.ten + (t.han ? ' (hạn ' + U.fmtDate(t.han) + ')' : ''))); }

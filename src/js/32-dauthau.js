@@ -143,4 +143,54 @@
     });
     return out.sort((a, b) => b.tong - a.tong);
   };
+
+  /* Mục 9: tổng hợp theo cán bộ năm y — nhiệm vụ (đang mở, quá hạn), dự toán phụ trách (được sử dụng, đã giải ngân, dự báo nguy cơ cao),
+     hợp đồng (đang thực hiện, quá hạn hoặc có cảnh báo mức cao), gói thầu (chưa ký hợp đồng, quá hạn LCNT). Cán bộ HĐ: canBoId của HĐ, không có thì của gói thầu, dòng dự toán. */
+  L.cbTongHop = y => {
+    const m = new Map(), lay = id => { id = id || ''; if (!m.has(id)) m.set(id, { id, nvMo: 0, nvQH: 0, tong: 0, gn: 0, nc: 0, ncTien: 0, hd: 0, hdGT: 0, hdQH: 0, hdCB: 0, gt: 0, gtQH: 0, viec: [] }); return m.get(id); };
+    S.all('canbo').filter(c => c.trangThai !== 'nghi').forEach(c => lay(c.id));
+    L.nvOfYear(y).forEach(t => { if (!L.open(t)) return; const o = lay(t.chuTriId), x = L.nv(t); o.nvMo++; if (x.st === 'quahan') { o.nvQH++; o.viec.push('Nhiệm vụ quá hạn ' + (x.late || 0) + ' ngày: ' + t.ten); } });
+    L.gnDuBao(y, {}).rows.forEach(x => { const o = lay(x.r.canBoId); o.tong += x.tong; o.gn += x.gn; if (x.muc === 'cao' && !NhacViec.daQDThuHoi(x.r)) { o.nc++; o.ncTien += x.thieu; } });
+    S.all('hopdong').forEach(h => {
+      if (['thanhly', 'chamdut'].includes(h.trangThai)) return;
+      const gtt = h.goiThauId && S.get('goithau', h.goiThauId), ns = S.get('ngansach', L.hdNsId(h)), o = lay(h.canBoId || (gtt && gtt.canBoId) || (ns && ns.canBoId)), x = L.hd(h);
+      o.hd++; o.hdGT += x.giaTriHL;
+      if (x.st === 'quahan') { o.hdQH++; o.viec.push('Hợp đồng ' + (h.so || h.ten || '') + ': ' + x.note); }
+      else if (x.canhBao.some(c => c.sev >= 2)) o.hdCB++;
+    });
+    S.all('goithau').forEach(g => {
+      if (['dakyhd', 'huy'].includes(g.trangThai)) return;
+      const o = lay(g.canBoId), x = L.gt(g); o.gt++;
+      if (x.st === 'quahan') { o.gtQH++; o.viec.push('Gói thầu ' + g.ten + ': ' + x.note); }
+    });
+    const ten = id => id ? A.Schema.refName('canbo', id) || '(cán bộ đã xóa)' : 'Chưa phân công';
+    return Array.from(m.values()).filter(o => o.id || o.nvMo || o.tong || o.hd || o.gt).map(o => Object.assign(o, { ten: ten(o.id), tyLe: o.tong > 0 ? o.gn / o.tong * 100 : null, quaHan: o.nvQH + o.hdQH + o.gtQH }))
+      .sort((a, b) => (!a.id) - (!b.id) || b.quaHan - a.quaHan || b.ncTien - a.ncTien || U.cmp(a.ten, b.ten));
+  };
+  /* Mục 11: hồ sơ nhà thầu — gộp gói trúng thầu, hợp đồng theo nhà thầu (khóa tên chuẩn hóa, cùng MST coi là một).
+     Kết quả từng hợp đồng: 'dung' (nghiệm thu lần cuối không muộn hơn thời hạn sau gia hạn), 'tre' (nghiệm thu sau thời hạn),
+     'quahan' (đang thực hiện, đã quá thời hạn), 'dang', 'xong' (đã nghiệm thu/thanh lý nhưng thiếu ngày để so), 'dung_lai' (tạm dừng, chấm dứt). */
+  L.hdKetQua = (h, x) => {
+    x = x || L.hd(h);
+    if (['tamdung', 'chamdut'].includes(h.trangThai)) return 'dung_lai';
+    if (['nghiemthu', 'thanhly'].includes(h.trangThai)) { const nt = (h.nghiemThu || []).map(n => n.ngay).filter(U.isISO).sort().pop(); return nt && U.isISO(x.han) ? (nt <= x.han ? 'dung' : 'tre') : 'xong'; }
+    return x.over ? 'quahan' : 'dang';
+  };
+  L.ntHoSo = () => {
+    const m = new Map(), mstKhoa = new Map();
+    const lay = (ten, mst) => {
+      let k = L.ntKhoa(ten); if (!k) return null;
+      if (mst) { if (mstKhoa.has(mst)) k = mstKhoa.get(mst); else mstKhoa.set(mst, k); }
+      if (!m.has(k)) m.set(k, { khoa: k, mst: '', tenMap: {}, gts: [], hds: [], giaTrung: 0, soHD: 0, giaTri: 0, thanhToan: 0, dung: 0, tre: 0, quahan: 0, dang: 0, xong: 0, dung_lai: 0, giaHan: 0 });
+      const o = m.get(k); o.tenMap[ten] = (o.tenMap[ten] || 0) + 1; if (mst && !o.mst) o.mst = mst; return o;
+    };
+    S.all('hopdong').forEach(h => { if (!h.nhaThau) return; const o = lay(h.nhaThau.trim(), mstCua(h.ghiChu)); if (!o) return; const x = L.hd(h), kq = L.hdKetQua(h, x);
+      o.hds.push({ h, x, kq }); o.soHD++; if (h.trangThai !== 'chamdut') { o.giaTri += x.giaTriHL; o.thanhToan += x.thanhToan; } o[kq]++; if (x.giaHan) o.giaHan++; });
+    S.all('goithau').forEach(g => { if (!g.nhaThau || !['cokq', 'dakyhd'].includes(g.trangThai)) return; const o = lay(g.nhaThau.trim(), ''); if (!o) return; o.gts.push(g); o.giaTrung += U.num(g.giaTrung); });
+    return Array.from(m.values()).map(o => {
+      const ten = Object.keys(o.tenMap).sort((a, b) => o.tenMap[b] - o.tenMap[a] || b.length - a.length);
+      const xet = o.dung + o.tre;
+      return Object.assign(o, { ten: ten[0], cachViet: ten, tyLeDung: xet ? o.dung / xet * 100 : null, ngayCuoi: o.hds.map(z => z.h.ngayKy).filter(U.isISO).sort().pop() || '' });
+    }).sort((a, b) => b.giaTri - a.giaTri || b.giaTrung - a.giaTrung || U.cmp(a.ten, b.ten));
+  };
 })(App);

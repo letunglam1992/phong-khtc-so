@@ -200,15 +200,47 @@
       { k: 'nt', label: 'Nhà thầu', key: h => h.nhaThau || '(chưa ghi nhà thầu)', order: (a, b) => U.cmp(a, b), head: (k, hs) => '<span class="grp-h"><span class="grp-t">' + e(k) + '</span><span class="grp-s"><b>' + hs.length + '</b> hợp đồng · ' + U.fmtShort(U.sum(hs, h => L.hdGiaTri(h))) + '</span></span>' }]
   };
 
+  /* Mục 11: thẻ Nhà thầu — hồ sơ thực hiện hợp đồng theo nhà thầu */
+  const KQ_HD = { dung: ['Đúng hạn', 'hoanthanh'], tre: ['Hoàn thành chậm', 'quahan'], quahan: ['Đang quá hạn', 'quahan'], dang: ['Đang thực hiện', 'dang'], xong: ['Đã nghiệm thu (thiếu ngày để so hạn)', 'chua'], dung_lai: ['Tạm dừng, chấm dứt', 'tamdung'] };
+  function nhaThauTab(root, T) {
+    const ds = L.ntHoSo(), q = U.norm(T.ntQ || ''), l = q ? ds.filter(o => o.cachViet.some(t => U.norm(t).includes(q)) || (o.mst && o.mst.includes(q))) : ds, fs = U.fmtShort;
+    let h = '<div class="toolbar"><input class="inp" type="search" data-ntq placeholder="Tìm tên nhà thầu, mã số thuế" aria-label="Tìm nhà thầu" value="' + e(T.ntQ || '') + '" style="max-width:320px"><span class="sp"></span><button class="btn" data-ntch>' + ic('check', 16) + 'Chuẩn hóa tên nhà thầu</button><button class="btn" data-ntx>' + ic('download', 16) + 'Xuất Excel</button></div>';
+    if (!ds.length) { root.innerHTML = h + '<div class="card">' + UI.empty('Chưa có nhà thầu', 'Ghi tên nhà thầu ở gói thầu (kết quả lựa chọn) hoặc hợp đồng để xem hồ sơ theo nhà thầu.') + '</div>'; }
+    else {
+      h += '<div class="card"><div class="card-h"><h3>Hồ sơ nhà thầu (' + l.length + ')</h3><div class="sub">Gộp các cách viết cùng một nhà thầu (bỏ "Công ty", "TNHH", dấu câu; cùng MST ghi ở ghi chú hợp đồng). Đúng hạn: nghiệm thu lần cuối không muộn hơn thời hạn hợp đồng sau gia hạn.</div></div>' +
+        '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nhà thầu</th><th class="num">Gói trúng thầu</th><th class="num">Hợp đồng</th><th class="num">Giá trị hợp đồng</th><th class="num">Đã thanh toán</th><th class="num">Đúng hạn</th><th class="num">Hoàn thành chậm</th><th class="num">Đang quá hạn</th><th class="num">Có gia hạn</th><th class="num">Tạm dừng, chấm dứt</th></tr></thead><tbody>' +
+        l.map((o, i) => '<tr><td class="wrap"><a href="#" data-nt="' + i + '">' + e(o.ten) + '</a>' + (o.mst ? '<div class="t2">MST ' + e(o.mst) + '</div>' : '') + (o.cachViet.length > 1 ? '<div class="t2">' + (o.cachViet.length - 1) + ' cách viết khác</div>' : '') + '</td><td class="num">' + o.gts.length + (o.giaTrung ? '<div class="t2">' + fs(o.giaTrung) + '</div>' : '') + '</td><td class="num">' + o.soHD + '</td><td class="num">' + fs(o.giaTri) + '</td><td class="num">' + fs(o.thanhToan) + '</td><td class="num">' + (o.dung || '—') + (o.tyLeDung !== null ? '<div class="t2">' + U.fmtPct(o.tyLeDung, 0) + '</div>' : '') + '</td><td class="num"' + (o.tre ? ' style="color:var(--warn-fg)"' : '') + '>' + (o.tre || '—') + '</td><td class="num"' + (o.quahan ? ' style="color:var(--bad-fg);font-weight:600"' : '') + '>' + (o.quahan || '—') + '</td><td class="num">' + (o.giaHan || '—') + '</td><td class="num">' + (o.dung_lai || '—') + '</td></tr>').join('') + '</tbody></table></div></div>';
+      root.innerHTML = h;
+    }
+    const s = $('[data-ntq]', root); if (s) s.onchange = () => { T.ntQ = s.value; A.render(); };
+    $('[data-ntch]', root).onclick = () => A.chuanHoaNhaThau();
+    $('[data-ntx]', root).onclick = () => {
+      const td = U.today(), hd = ['Nhà thầu', 'Mã số thuế', 'Các cách viết', 'Số gói trúng thầu', 'Giá trúng thầu', 'Số hợp đồng', 'Giá trị hợp đồng', 'Đã thanh toán', 'Đúng hạn', 'Hoàn thành chậm', 'Đang quá hạn', 'Có gia hạn', 'Tạm dừng, chấm dứt', 'Hợp đồng ký gần nhất'];
+      const ct = [];
+      l.forEach(o => o.hds.forEach(z => ct.push([o.ten, z.h.so || '', z.h.ten || '', U.fmtDate(z.h.ngayKy), U.fmtDate(z.x.han) + (z.x.giaHan ? ' (đã gia hạn)' : ''), z.x.giaTriHL, z.x.thanhToan, (KQ_HD[z.kq] || [''])[0], A.Schema.refName('canbo', z.h.canBoId) || ''])));
+      UI.xlsx('ho-so-nha-thau-' + td + '.xlsx', [{ name: 'Nha thau', aoa: [['HỒ SƠ NHÀ THẦU (đến ngày ' + U.fmtDate(td) + ')'], hd].concat(l.map(o => [o.ten, o.mst, o.cachViet.join('; '), o.gts.length, o.giaTrung, o.soHD, o.giaTri, o.thanhToan, o.dung, o.tre, o.quahan, o.giaHan, o.dung_lai, U.fmtDate(o.ngayCuoi)])), widths: [40, 14, 50, 10, 16, 10, 16, 16, 10, 10, 10, 10, 10, 14] },
+        { name: 'Chi tiet hop dong', aoa: [['Nhà thầu', 'Số hợp đồng', 'Nội dung', 'Ngày ký', 'Thời hạn', 'Giá trị sau phụ lục', 'Đã thanh toán', 'Kết quả thực hiện', 'Cán bộ theo dõi']].concat(ct), widths: [36, 16, 50, 12, 20, 16, 16, 26, 18] }]);
+    };
+    UI.on(root, 'click', '[data-nt]', (a, x) => {
+      x.preventDefault(); const o = l[+a.dataset.nt]; if (!o) return;
+      UI.modal({ title: o.ten, sub: [o.mst ? 'MST ' + o.mst : '', o.soHD + ' hợp đồng, ' + o.gts.length + ' gói trúng thầu'].filter(Boolean).join(' · '), size: 'lg',
+        body: (o.cachViet.length > 1 ? '<p class="small soft">Các cách viết: ' + o.cachViet.map(e).join('; ') + '</p>' : '') +
+          (o.hds.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Hợp đồng</th><th>Ngày ký</th><th>Thời hạn</th><th class="num">Giá trị</th><th class="num">Đã thanh toán</th><th>Kết quả</th></tr></thead><tbody>' +
+            o.hds.slice().sort((p, r) => U.cmp(r.h.ngayKy, p.h.ngayKy)).map(z => '<tr><td class="wrap"><a href="#" data-open="hopdong:' + e(z.h.id) + '">' + e(z.h.so || '(chưa có số)') + '</a><div class="t2">' + e(U.trunc(z.h.ten || '', 90)) + '</div></td><td class="nowrap">' + U.fmtDate(z.h.ngayKy) + '</td><td class="nowrap">' + U.fmtDate(z.x.han) + (z.x.giaHan ? ' <span class="t2">(gia hạn)</span>' : '') + '</td><td class="num">' + U.fmtMoney(z.x.giaTriHL) + '</td><td class="num">' + U.fmtMoney(z.x.thanhToan) + '</td><td><span class="chip plain ' + KQ_HD[z.kq][1] + '">' + KQ_HD[z.kq][0] + '</span>' + (z.kq === 'quahan' && z.x.note ? '<div class="t2">' + e(z.x.note) + '</div>' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="small muted">Chưa có hợp đồng.</p>') +
+          (o.gts.length ? '<h4 class="mt">Gói trúng thầu</h4>' + o.gts.map(g => '<div><a href="#" data-open="goithau:' + e(g.id) + '">' + e(U.trunc(g.ten || '', 100)) + '</a>' + (U.num(g.giaTrung) ? ' — giá trúng ' + U.fmtMoney(g.giaTrung) : '') + '</div>').join('') : ''),
+        buttons: [{ label: 'Đóng', on: m => m.close() }] }).body.addEventListener('click', ev => { const t = ev.target.closest('[data-open]'); if (!t) return; ev.preventDefault(); const [c, id] = t.dataset.open.split(':'); A.open(c, id); });
+    });
+  }
+
   const base = A.views.dauthau.render;
   A.views.dauthau.sub = 'Gói thầu, hợp đồng do Sở làm chủ đầu tư: kế hoạch lựa chọn nhà thầu, kết quả, tạm ứng, bảo lãnh, nghiệm thu, thanh toán, thanh lý';
   A.views.dauthau.render = (root, p) => {
     const T = A.vs.dtTab || (A.vs.dtTab = { t: 'tq' }); if (p && p.tab) T.t = p.tab;
-    if (T.t === 'tq') {
+    if (T.t === 'tq' || T.t === 'nt') {
       const gts = S.count('goithau'), hds = S.count('hopdong');
-      root.innerHTML = '<div class="tabs" role="tablist"><button role="tab" class="on" data-t="tq">Tổng quan</button><button role="tab" data-t="gt">Gói thầu, mua sắm (' + gts + ')</button><button role="tab" data-t="hd">Hợp đồng (' + hds + ')</button></div><div data-tq></div>';
+      root.innerHTML = '<div class="tabs" role="tablist"><button role="tab"' + (T.t === 'tq' ? ' class="on"' : '') + ' data-t="tq">Tổng quan</button><button role="tab" data-t="gt">Gói thầu, mua sắm (' + gts + ')</button><button role="tab" data-t="hd">Hợp đồng (' + hds + ')</button><button role="tab"' + (T.t === 'nt' ? ' class="on"' : '') + ' data-t="nt">Nhà thầu</button></div><div data-tq></div>';
       $$('[data-t]', root).forEach(b => b.onclick = () => { T.t = b.dataset.t; A.render(); });
-      tongQuan($('[data-tq]', root), T); return;
+      if (T.t === 'nt') nhaThauTab($('[data-tq]', root), T); else tongQuan($('[data-tq]', root), T); return;
     }
     base(root, p);
     // Mục 5: gói còn ghi hình thức cũ "Đặt hàng, giao nhiệm vụ" → chuyển hàng loạt sang "Đặt hàng" hoặc "Giao nhiệm vụ"
@@ -230,7 +262,8 @@
       };
     }
     const tabs = $('.tabs', root);
-    if (tabs) { const b = document.createElement('button'); b.setAttribute('role', 'tab'); b.dataset.t = 'tq'; b.textContent = 'Tổng quan'; b.onclick = () => { T.t = 'tq'; A.render(); }; tabs.prepend(b); }
+    if (tabs) { const b = document.createElement('button'); b.setAttribute('role', 'tab'); b.dataset.t = 'tq'; b.textContent = 'Tổng quan'; b.onclick = () => { T.t = 'tq'; A.render(); }; tabs.prepend(b);
+      const b2 = document.createElement('button'); b2.setAttribute('role', 'tab'); b2.dataset.t = 'nt'; b2.textContent = 'Nhà thầu'; b2.onclick = () => { T.t = 'nt'; A.render(); }; tabs.append(b2); }
   };
 
   /* Chuẩn hóa tên nhà thầu: gộp các cách viết khác nhau của cùng một nhà thầu (gói thầu, hợp đồng) về một tên */

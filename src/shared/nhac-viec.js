@@ -87,14 +87,76 @@ var NhacViec = (function () {
     });
     out.gn.sort(function (a, b) { return b.con - a.con; });
     out.tong = tong; out.daGN = gn; out.tyLe = tong ? gn / tong * 100 : 0;
+    // Cuối năm (tháng 9 đến hết tháng 01 năm sau): nội dung dự báo dưới 80% đến 31/01, và mục tiêu tuần nếu đã đặt
+    var thg = +today.slice(5, 7);
+    if (thg >= 9 || thg === 1) {
+      var namNC = thg === 1 ? nam - 1 : nam, ns2 = (data.ngansach || []).filter(function (r) { return +r.nam === namNC; }), cha2 = {};
+      ns2.forEach(function (r) { if (r.parentId) cha2[r.parentId] = 1; });
+      var la2 = ns2.filter(function (r) { return !cha2[r.id] && nsTong(r) > 0 && (!cb || r.canBoId === cb); });
+      var ds2 = []; la2.forEach(function (r) { lichSu(r).forEach(function (x) { if (+x.ngay.slice(0, 4) === namNC) ds2.push(x.ngay); }); }); ds2.sort();
+      var asOf2 = ds2.length ? ds2[ds2.length - 1] : (namNC < nam ? namNC + '-12-31' : today), c12b = namNC + '-12-31';
+      var con2 = Math.max(0, ngay(c12b, asOf2)), them2 = Math.max(0, ngay((namNC + 1) + '-01-31', asOf2 > c12b ? asOf2 : c12b));
+      out.namNC = namNC; out.nc = [];
+      la2.forEach(function (r) {
+        var t = nsTong(r), x = duBaoDong(r, t, num(r.giaiNgan), namNC, asOf2, con2, them2);
+        if (x.muc === 'cao' && !daQDThuHoi(r)) out.nc.push({ ten: (r.stt ? r.stt + ' ' : '') + r.noiDung, dv: dv[r.donViId] || '', tong: t, gn: num(r.giaiNgan), db01: x.db01, ty01: x.ty01, thieu: x.thieu, cb: cbTen[r.canBoId] || '' });
+      });
+      out.nc.sort(function (a, b) { return b.thieu - a.thieu; });
+      out.tuan = tuanGN(la2, namNC, (o.mucTieuTuan || {})[namNC], today);
+    }
     return out;
+  }
+
+  /* ---- Dự báo cuối năm theo từng dòng, mục tiêu giải ngân theo tuần (dùng chung L.gnDuBao và email thứ Hai) ---- */
+  function addD(d, n) { return new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) + n * 864e5).toISOString().slice(0, 10); }
+  function lichSu(r) {
+    var h = (r.gnHist || []).filter(function (x) { return iso(x.ngay); });
+    if (!h.length && num(r.giaiNgan) && iso(r.ngayGN)) h = [{ ngay: r.ngayGN, giaiNgan: num(r.giaiNgan) }];
+    return h.slice().sort(function (a, b) { return a.ngay < b.ngay ? -1 : a.ngay > b.ngay ? 1 : 0; });
+  }
+  function giaTriTai(h, d) { var v = 0; for (var i = 0; i < h.length; i++) { if (h[i].ngay <= d) v = num(h[i].giaiNgan); else break; } return v; }
+  /** Một dòng: tốc độ ~60 ngày gần nhất (một kỳ số liệu: bình quân từ đầu năm), giữ đến 31/12 rồi thêm ngayThem01 ngày; không vượt kế hoạch. */
+  function duBaoDong(r, tong, gn, nam, asOf, conNgay, ngayThem01) {
+    var h = lichSu(r), dTruoc = addD(asOf, -60), ky = h.filter(function (x) { return +x.ngay.slice(0, 4) === nam && x.ngay <= asOf; });
+    var truoc = ky.filter(function (x) { return x.ngay <= dTruoc; }), ref = truoc.length ? truoc[truoc.length - 1] : (ky.length > 1 ? ky[0] : null);
+    var tuDau = ngay(asOf, nam + '-01-01') + 1;
+    var tocDo = ref && ref.ngay < asOf ? Math.max(0, (gn - giaTriTai(h, ref.ngay)) / Math.max(1, ngay(asOf, ref.ngay))) : (tuDau > 0 ? gn / tuDau : 0);
+    var db12 = Math.min(tong, gn + tocDo * conNgay), db01 = Math.min(tong, db12 + tocDo * ngayThem01), ty01 = tong > 0 ? db01 / tong * 100 : 0, thieu = Math.max(0, tong - db01);
+    return { tocDo: tocDo, db12: db12, db01: db01, ty01: ty01, thieu: thieu, muc: thieu <= 0.5 ? 'dat' : ty01 < 80 ? 'cao' : ty01 < 95 ? 'tb' : 'thap', ls: !!ref };
+  }
+  /**
+   * Mục tiêu giải ngân theo tuần đến 31/01 năm sau. la: các dòng chi tiết; cfg: { tuNgay, ty12 (% đến 31/12), ty01 (% đến 31/01) }.
+   * Mục tiêu lũy kế tăng đều từ số thực tế tại ngày bắt đầu đến ty12 × kế hoạch vào 31/12, rồi đến ty01 × kế hoạch vào 31/01.
+   * Thực tế: lũy kế theo lịch sử giải ngân (gồm số liệu tháng 01 năm sau) tại cuối mỗi tuần (Chủ nhật) đã có số liệu.
+   */
+  function tuanGN(la, nam, cfg, today) {
+    if (!cfg || !iso(cfg.tuNgay)) return null;
+    var c12 = nam + '-12-31', c01 = (nam + 1) + '-01-31', d0 = nam + '-01-01', hs = la.map(lichSu), tong = sum(la, nsTong);
+    if (!(tong > 0)) return null;
+    var lk = function (d) { var t = 0; hs.forEach(function (h) { t += giaTriTai(h, d); }); return t; };
+    var asOf = ''; hs.forEach(function (h) { h.forEach(function (x) { if (x.ngay >= d0 && x.ngay <= c01 && x.ngay > asOf) asOf = x.ngay; }); });
+    var tu = cfg.tuNgay, gn0 = lk(tu), T12 = tong * (cfg.ty12 === '' || cfg.ty12 == null ? 100 : num(cfg.ty12)) / 100, T01 = Math.max(T12, tong * (cfg.ty01 === '' || cfg.ty01 == null ? 100 : num(cfg.ty01)) / 100);
+    var mtTai = function (d) {
+      if (d <= tu) return gn0;
+      if (tu >= c12) return gn0 + (T01 - gn0) * Math.min(1, ngay(d, tu) / Math.max(1, ngay(c01, tu)));
+      if (d <= c12) return gn0 + (T12 - gn0) * ngay(d, tu) / Math.max(1, ngay(c12, tu));
+      return T12 + (T01 - T12) * Math.min(1, ngay(d, c12) / 31);
+    };
+    var mocs = [], den = addD(tu, 1); while (new Date(den + 'T00:00:00Z').getUTCDay() !== 0) den = addD(den, 1);
+    for (; den < c01; den = addD(den, 7)) mocs.push(den);
+    if (tu < c12 && mocs.indexOf(c12) < 0) mocs.push(c12);
+    mocs.push(c01); mocs.sort();
+    var tuan = [], truoc = tu;
+    mocs.forEach(function (d) { tuan.push({ tu: truoc, den: d, mt: mtTai(d), tt: asOf && d <= asOf ? lk(d) : asOf && truoc < asOf ? lk(asOf) : null, nay: today >= addD(truoc, 1) && today <= d }); truoc = d; });
+    var gnNay = asOf ? lk(asOf) : gn0, mtNay = mtTai(asOf || tu), tuanNay = tuan.filter(function (x) { return x.nay; })[0] || null;
+    return { tong: tong, tu: tu, gn0: gn0, T12: T12, T01: T01, asOf: asOf, gnNay: gnNay, mtNay: mtNay, lech: gnNay - mtNay, tuan: tuan, tuanNay: tuanNay, mtTai: mtTai };
   }
 
   /** Thư HTML (và tiêu đề) từ kết quả tomTat. o: { ten: tên người nhận, coQuan, url } */
   function thu(t, o) {
     o = o || {};
-    var n = t.hd.length + t.bl.length + t.gn.length + (t.dt || []).length;
-    var td = 'Nhắc việc tuần ' + dd(o.today || '') + ': ' + t.hd.length + ' hợp đồng, ' + t.bl.length + ' bảo lãnh, ' + t.gn.length + ' nội dung giải ngân chậm' + ((t.dt || []).length ? ', ' + t.dt.length + ' việc đấu thầu, hợp đồng' : '');
+    var n = t.hd.length + t.bl.length + t.gn.length + (t.dt || []).length + (t.nc || []).length;
+    var td = 'Nhắc việc tuần ' + dd(o.today || '') + ': ' + t.hd.length + ' hợp đồng, ' + t.bl.length + ' bảo lãnh, ' + t.gn.length + ' nội dung giải ngân chậm' + ((t.dt || []).length ? ', ' + t.dt.length + ' việc đấu thầu, hợp đồng' : '') + ((t.nc || []).length ? ', ' + t.nc.length + ' nội dung nguy cơ không giải ngân hết' : '');
     var th = 'style="border:1px solid #d9d9d9;padding:6px 8px;background:#f3f5f2;text-align:left;font-size:13px"', tdS = 'style="border:1px solid #d9d9d9;padding:6px 8px;font-size:13px;vertical-align:top"', tdR = 'style="border:1px solid #d9d9d9;padding:6px 8px;font-size:13px;text-align:right;white-space:nowrap"';
     var bang = function (cols, rows) { return '<table style="border-collapse:collapse;width:100%;margin:6px 0 16px">' + '<tr>' + cols.map(function (c) { return '<th ' + th + '>' + c + '</th>'; }).join('') + '</tr>' + rows.join('') + '</table>'; };
     var conTxt = function (c) { return c < 0 ? '<b style="color:#b42318">Quá ' + (-c) + ' ngày</b>' : c === 0 ? '<b style="color:#b42318">Hôm nay</b>' : 'Còn ' + c + ' ngày'; };
@@ -106,6 +168,12 @@ var NhacViec = (function () {
     if (t.gn.length) h += '<h3 style="font-size:15px;margin:12px 0 4px">3. Nội dung giải ngân chậm năm ' + t.nam + ' (' + t.gn.length + ')</h3><p style="font-size:13px;margin:0">Số liệu đến ngày ' + dd(t.asOf) + '. Đã giải ngân ' + t.tyLe.toFixed(1).replace('.', ',') + '% (' + tien(t.daGN) + '/' + tien(t.tong) + '); mốc so sánh ' + t.chuan.toFixed(1).replace('.', ',') + '% (' + (t.tuDat ? 'mục tiêu tháng' : 'tỷ lệ thời gian') + ').</p>' +
       bang(['Nội dung', 'Đơn vị', 'Được sử dụng', 'Đã giải ngân', 'Còn lại', 'Tỷ lệ', 'Cán bộ'], t.gn.slice(0, 40).map(function (x) { return '<tr><td ' + tdS + '>' + esc(x.ten) + '</td><td ' + tdS + '>' + esc(x.dv) + '</td><td ' + tdR + '>' + tien(x.tong) + '</td><td ' + tdR + '>' + tien(x.gn) + '</td><td ' + tdR + '>' + tien(x.con) + '</td><td ' + tdR + '>' + x.ty.toFixed(1).replace('.', ',') + '%</td><td ' + tdS + '>' + esc(x.cb) + '</td></tr>'; })) + (t.gn.length > 40 ? '<p style="font-size:13px">… và ' + (t.gn.length - 40) + ' nội dung khác.</p>' : '');
     if ((t.dt || []).length) h += '<h3 style="font-size:15px;margin:12px 0 4px">4. Gói thầu, hợp đồng cần xử lý tiếp (' + t.dt.length + ')</h3>' + bang(['Gói thầu, hợp đồng', 'Việc cần làm', 'Ngày', 'Cán bộ'], t.dt.slice(0, 40).map(function (x) { return '<tr><td ' + tdS + '>' + esc(x.ten) + '</td><td ' + tdS + '>' + (x.khongHan ? esc(x.viec) : esc(x.viec) + ' — ' + conTxt(x.con)) + '</td><td ' + tdS + '>' + dd(x.han) + '</td><td ' + tdS + '>' + esc(x.cb) + '</td></tr>'; }));
+    if ((t.nc || []).length || t.tuan) {
+      var tu5 = t.tuan, pc = function (v) { return (v || 0).toFixed(1).replace('.', ','); };
+      h += '<h3 style="font-size:15px;margin:12px 0 4px">5. Giải ngân dự toán năm ' + t.namNC + ' đến 31/01/' + (t.namNC + 1) + '</h3>';
+      if (tu5) h += '<p style="font-size:13px;margin:0 0 6px">Mục tiêu theo tuần: đến ' + dd(tu5.asOf || tu5.tu) + ' cần lũy kế ' + tien(tu5.mtNay) + ' (' + pc(tu5.mtNay / tu5.tong * 100) + '%), thực tế ' + tien(tu5.gnNay) + ' (' + pc(tu5.gnNay / tu5.tong * 100) + '%) — ' + (tu5.lech >= -0.5 ? '<b style="color:#2e7d32">đạt</b>' : '<b style="color:#b42318">thiếu ' + tien(-tu5.lech) + '</b>') + (tu5.tuanNay ? '. Mục tiêu đến hết tuần này (' + dd(tu5.tuanNay.den) + '): ' + tien(tu5.tuanNay.mt) + '.' : '.') + '</p>';
+      if ((t.nc || []).length) h += '<p style="font-size:13px;margin:0">Nội dung dự báo đến 31/01 giải ngân dưới 80% nếu giữ tốc độ hiện tại (' + t.nc.length + '):</p>' + bang(['Nội dung', 'Đơn vị', 'Được sử dụng', 'Đã giải ngân', 'Dự báo 31/01', 'Có thể còn lại', 'Cán bộ'], t.nc.slice(0, 40).map(function (x) { return '<tr><td ' + tdS + '>' + esc(x.ten) + '</td><td ' + tdS + '>' + esc(x.dv) + '</td><td ' + tdR + '>' + tien(x.tong) + '</td><td ' + tdR + '>' + tien(x.gn) + '</td><td ' + tdR + '>' + tien(x.db01) + ' (' + pc(x.ty01) + '%)</td><td ' + tdR + '><b>' + tien(x.thieu) + '</b></td><td ' + tdS + '>' + esc(x.cb) + '</td></tr>'; }));
+    }
     h += (o.url ? '<p><a href="' + esc(o.url) + '">Mở phần mềm để xem chi tiết</a></p>' : '') + '<p style="color:#667;font-size:12px">Thư gửi tự động mỗi sáng thứ Hai từ dữ liệu đã đồng bộ lên máy chủ. Số liệu chỉ đúng tới lần đồng bộ gần nhất.</p></div>';
     return { tieuDe: td, html: h, soViec: n };
   }
@@ -130,6 +198,6 @@ var NhacViec = (function () {
     h += (o.url ? '<p><a href="' + esc(o.url) + '">Mở phần mềm để xem chi tiết</a></p>' : '') + '<p style="color:#667;font-size:12px">Thư gửi tự động khoảng 7 giờ sáng, chỉ vào ngày có việc chạm mốc.</p></div>';
     return { tieuDe: 'Nhắc mốc ' + dd(o.today || '') + ': ' + m.bl.length + ' bảo lãnh, ' + m.hd.length + ' hợp đồng', html: h, soViec: n };
   }
-  return { tomTat: tomTat, thu: thu, mocHomNay: mocHomNay, thuMoc: thuMoc, MOC: MOC, hdHan: hdHan, daQDThuHoi: daQDThuHoi, tachQDThuHoi: tachQDThuHoi };
+  return { tomTat: tomTat, thu: thu, duBaoDong: duBaoDong, tuanGN: tuanGN, lichSu: lichSu, mocHomNay: mocHomNay, thuMoc: thuMoc, MOC: MOC, hdHan: hdHan, daQDThuHoi: daQDThuHoi, tachQDThuHoi: tachQDThuHoi };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NhacViec;

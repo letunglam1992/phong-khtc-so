@@ -289,13 +289,22 @@
     it.forEach((x, i) => { const c = match[i]; if (!c || x.isGroup) return; const ds = K.filter(k => Math.abs(U.num(x[k[0]]) - U.num(c[k[0]])) > 0.5).map(k => ({ k: k[0], ten: k[1], cu: U.num(c[k[0]]), moi: U.num(x[k[0]]) })); if (ds.length) doi.push({ it: x, cu: c, ds }); });
     const ngayCu = old.map(r => ((r.gnHist || []).filter(h => h.nguon === 'excel').map(h => h.ngay).sort().pop()) || r.ngayGN || '').filter(U.isISO).sort().pop() || '';
     return { coCu: old.length > 0, tongCu: U.sum(laCu, L.nsTong), gnCu: U.sum(laCu, r => r.giaiNgan), tongMoi: U.sum(laMoi, L.nsTong), gnMoi: U.sum(laMoi, x => x.giaiNgan),
-      moi: it.filter((x, i) => !match[i] && !x.isGroup), bo: old.filter(r => !used.has(r.id) && !cha.has(r.id)), doi, ngayCu };
+      moi: it.filter((x, i) => !match[i] && !x.isGroup), bo: old.filter(r => !used.has(r.id) && !cha.has(r.id)), doi, ngayCu, cn: L.nsDoiChieuCN(it, old, match) };
+  };
+  /* Mục 4: nhập biểu dự toán năm sau khi đã lập dòng chuyển nguồn (A.nsLapChuyenNguon): dòng nào đã khớp biểu, dòng nào chưa;
+     tổng chuyển nguồn đã lập so với cột chuyển nguồn trên biểu. Dòng chưa khớp mà biểu đã có số chuyển nguồn → nguy cơ tính trùng. */
+  L.nsDoiChieuCN = (items, old, match) => {
+    const cn = old.filter(r => r.tuNamTruocId); if (!cn.length) return null;
+    const da = new Set((match || []).filter(Boolean).map(r => r.id)), ghep = cn.filter(r => da.has(r.id)), chua = cn.filter(r => !da.has(r.id));
+    const tongCN = U.sum(cn, r => r.chuyenNguon), tongBieu = U.sum(items.filter(x => !x.isGroup), x => x.chuyenNguon), tongChua = U.sum(chua, r => r.chuyenNguon);
+    return { cn, ghep, chua, tongCN, tongBieu, tongChua, trung: chua.length > 0 && tongBieu > 0.5 };
   };
   L.nsGhepDong = (items, old) => {
     const ch = s => U.norm(s).replace(/[^a-z0-9]+/g, ' ').trim(), used = new Set(), by = (f) => { const m = new Map(); old.forEach(r => { const k = f(r); if (k && !m.has(k)) m.set(k, r); }); return m; };
     const k1 = by(r => U.norm(r.stt) + '|' + U.norm(r.noiDung)), k2 = by(r => U.norm(r.noiDung)), k3 = by(r => ch(r.noiDung));
     const tu = (a, b) => { const x = ch(a).split(' ').filter(w => w.length > 1), y = new Set(ch(b).split(' ').filter(w => w.length > 1)); if (!x.length || !y.size) return 0; const c = x.filter(w => y.has(w)).length; return 2 * c / (x.length + y.size); };
-    const out = items.map(() => null), lay = (i, r) => { if (r && !used.has(r.id)) { used.add(r.id); out[i] = r; return true; } return false; };
+    // Dòng lập từ đề nghị chuyển nguồn năm trước (tuNamTruocId) chỉ ghép với dòng biểu có số chuyển nguồn: tránh ghi đè lên dòng dự toán giao mới cùng tên
+    const out = items.map(() => null), lay = (i, r) => { if (r && !used.has(r.id) && !(r.tuNamTruocId && !items[i].isGroup && !(U.num(items[i].chuyenNguon) > 0.5))) { used.add(r.id); out[i] = r; return true; } return false; };
     items.forEach((it, i) => { lay(i, k1.get(U.norm(it.stt) + '|' + U.norm(it.noiDung))); });
     items.forEach((it, i) => { if (!out[i]) lay(i, k2.get(U.norm(it.noiDung))); });
     items.forEach((it, i) => { if (!out[i]) lay(i, k3.get(ch(it.noiDung))); });

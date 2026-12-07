@@ -265,3 +265,68 @@ test('tiến độ thanh toán (B1, B2): số tiền theo tỷ lệ, so khớp l
   assert.equal(t.canhBao.length, 3);   // đợt 1 chậm, đợt 2 thiếu hồ sơ, tổng 900 ≠ 1.000
   assert.ok(L.hd(h).canhBao.some(c => /chậm 44 ngày/.test(c.t)));
 });
+
+test('mục tiêu tuần (mục 1): tăng đều đến 31/12 rồi 31/01; thực tế theo lịch sử, gồm tháng 01 năm sau', () => {
+  const NV = require('../src/shared/nhac-viec.js');
+  const la = [{ id: 'a', nam: 2026, duToan: 1000 * ty, giaiNgan: 500 * ty, gnHist: [{ ngay: '2026-11-30', giaiNgan: 400 * ty }, { ngay: '2026-12-06', giaiNgan: 500 * ty }] }];
+  // Từ 30/11 (đã 400): đến 31/12 cần 90% = 900; đến 31/01 cần 100%
+  const T = NV.tuanGN(la, 2026, { tuNgay: '2026-11-30', ty12: 90, ty01: 100 }, '2026-12-07');
+  gan(T.gn0, 400 * ty); gan(T.T12, 900 * ty); gan(T.T01, 1000 * ty);
+  assert.equal(T.tuan[0].den, '2026-12-06');                       // Chủ nhật đầu tiên
+  gan(T.tuan[0].mt, (400 + 500 * 6 / 31) * ty, 1);                  // 6/31 quãng 30/11 → 31/12
+  gan(T.tuan[0].tt, 500 * ty);
+  assert.ok(T.tuan.some(x => x.den === '2026-12-31')); assert.equal(T.tuan[T.tuan.length - 1].den, '2027-01-31');
+  gan(T.tuan[T.tuan.length - 1].mt, 1000 * ty);
+  assert.equal(T.tuanNay.den, '2026-12-13');
+  gan(T.lech, (500 - 400 - 500 * 6 / 31) * ty, 1);                  // đã vượt mục tiêu tại 06/12
+});
+
+test('email thứ Hai (mục 1): tháng 12 có mục nguy cơ cao; tháng 01 xét dự toán năm trước; có dòng mục tiêu tuần', () => {
+  const NV = require('../src/shared/nhac-viec.js');
+  const data = { ngansach: [{ id: 'a', nam: 2026, stt: '1', noiDung: 'Chậm', duToan: 1000 * ty, giaiNgan: 100 * ty, canBoId: 'c1', gnHist: [{ ngay: '2026-10-01', giaiNgan: 50 * ty }, { ngay: '2026-12-01', giaiNgan: 100 * ty }] },
+    { id: 'b', nam: 2026, stt: '2', noiDung: 'Nhanh', duToan: 100 * ty, giaiNgan: 99 * ty, gnHist: [{ ngay: '2026-12-01', giaiNgan: 99 * ty }] }], canbo: [{ id: 'c1', hoTen: 'Cán bộ A' }], donvi: [] };
+  const t = NV.tomTat(data, { today: '2026-12-07', mucTieuTuan: { 2026: { tuNgay: '2026-12-01', ty12: 100, ty01: 100 } } });
+  assert.deepEqual(t.nc.map(x => x.ten), ['1 Chậm']); assert.equal(t.namNC, 2026); assert.ok(t.tuan);
+  const th = NV.thu(t, { today: '2026-12-07' });
+  assert.match(th.html, /Mục tiêu theo tuần/); assert.match(th.tieuDe, /1 nội dung nguy cơ/);
+  assert.equal(NV.tomTat(data, { today: '2027-01-05' }).namNC, 2026);
+  assert.equal(NV.tomTat(data, { today: '2026-06-01' }).nc, undefined);   // giữa năm: không đưa mục này
+  assert.equal(NV.tomTat(data, { today: '2026-12-07', canBoId: 'c1' }).nc.length, 1);
+});
+
+test('nhập dự toán năm sau (mục 4): dòng chuyển nguồn đã lập chỉ ghép với dòng biểu có số chuyển nguồn; báo dòng chưa khớp khi biểu đã có chuyển nguồn', () => {
+  const old = [{ id: 'cn1', stt: '1', noiDung: 'Đo đạc bản đồ', chuyenNguon: 30, tuNamTruocId: 'x1' }, { id: 'cn2', stt: '2', noiDung: 'Kiểm kê đất đai', chuyenNguon: 20, tuNamTruocId: 'x2' }];
+  // Biểu 2027: "Đo đạc bản đồ" là dự toán giao mới (không có chuyển nguồn) → không ghi đè dòng chuyển nguồn cn1
+  const it = [{ stt: '1', noiDung: 'Đo đạc bản đồ', duToan: 100, chuyenNguon: 0, parent: -1 }, { stt: '2', noiDung: 'Kiểm kê đất đai', chuyenNguon: 20, parent: -1 }];
+  const m = L.nsGhepDong(it, old);
+  assert.equal(m[0], null); assert.equal(m[1].id, 'cn2');
+  const d = L.nsDoiChieuCN(it, old, m);
+  assert.equal(d.ghep.length, 1); assert.equal(d.chua[0].id, 'cn1'); assert.equal(d.tongCN, 50); assert.equal(d.tongBieu, 20); assert.equal(d.tongChua, 30); assert.equal(d.trung, true);
+  assert.equal(L.nsDoiChieuCN(it, [{ id: 'a', noiDung: 'X' }], []), null);
+});
+
+test('tổng hợp theo cán bộ (mục 9): giải ngân phụ trách, nguy cơ cao, hợp đồng quá hạn, gói thầu quá hạn LCNT', () => {
+  lam(); S.put('donvi', { id: 'dv1', ten: 'VP Sở' }); S.put('canbo', { id: 'c1', hoTen: 'Nguyễn A' }); S.put('canbo', { id: 'c2', hoTen: 'Trần B' });
+  ns('a', { noiDung: 'A', canBoId: 'c1', duToan: 400 * ty, giaiNgan: 160 * ty, gnHist: [{ ngay: '2026-09-01', giaiNgan: 100 * ty }, { ngay: '2026-10-31', giaiNgan: 160 * ty }] });
+  ns('b', { noiDung: 'B', duToan: 100 * ty, giaiNgan: 90 * ty });
+  S.put('hopdong', { id: 'h1', so: '01/HĐ', nsId: 'a', giaTri: 50 * ty, ngayKT: '2026-10-01', trangThai: 'dang' });   // cán bộ lấy theo dòng dự toán a
+  S.put('goithau', { id: 'g1', ten: 'Gói 1', canBoId: 'c2', trangThai: 'danglcnt', hanLCNT: '2026-11-01' });
+  const th = L.cbTongHop(2026), a = th.find(o => o.id === 'c1'), b = th.find(o => o.id === 'c2'), k = th.find(o => !o.id);
+  gan(a.tong, 400 * ty, 1); gan(a.tyLe, 40, 1e-6); assert.equal(a.nc, 1); gan(a.ncTien, 148 * ty, 1);
+  assert.equal(a.hd, 1); assert.equal(a.hdQH, 1); assert.equal(b.gt, 1); assert.equal(b.gtQH, 1); assert.equal(b.quaHan, 1);
+  gan(k.tong, 100 * ty, 1); assert.equal(th[th.length - 1].id, '');   // "Chưa phân công" đứng cuối
+});
+
+test('hồ sơ nhà thầu (mục 11): gộp cách viết, đúng hạn / hoàn thành chậm / đang quá hạn / gia hạn', () => {
+  lam();
+  S.put('hopdong', { id: 'h1', so: '01', nhaThau: 'Công ty TNHH Đo đạc Tây Bắc', giaTri: 100 * ty, ngayKy: '2026-03-01', ngayKT: '2026-06-30', trangThai: 'thanhly', nghiemThu: [{ ngay: '2026-06-20', giaTri: 100 * ty }], thanhToan: [{ soTien: 100 * ty }] });
+  S.put('hopdong', { id: 'h2', so: '02', nhaThau: 'Cty Đo đạc Tây Bắc', giaTri: 50 * ty, ngayKy: '2026-04-01', ngayKT: '2026-07-31', trangThai: 'nghiemthu', nghiemThu: [{ ngay: '2026-08-15', giaTri: 50 * ty }] });
+  // h3: gia hạn bằng phụ lục đến 30/09, nghiệm thu 25/09 → đúng hạn
+  S.put('hopdong', { id: 'h3', so: '03', nhaThau: 'CÔNG TY TNHH ĐO ĐẠC TÂY BẮC', giaTri: 30 * ty, ngayKT: '2026-08-31', phuLuc: [{ so: 'PL1', giaHanDen: '2026-09-30' }], trangThai: 'thanhly', nghiemThu: [{ ngay: '2026-09-25' }] });
+  S.put('hopdong', { id: 'h4', so: '04', nhaThau: 'Công ty CP Tư vấn X', giaTri: 20 * ty, ngayKT: '2026-10-01', trangThai: 'dang' });
+  S.put('goithau', { id: 'g1', ten: 'Gói 1', nhaThau: 'Công ty TNHH Đo đạc Tây Bắc', trangThai: 'dakyhd', giaTrung: 100 * ty });
+  const ds = L.ntHoSo(), a = ds[0], b = ds.find(o => /Tư vấn X/.test(o.ten));
+  assert.equal(a.soHD, 3); assert.equal(a.cachViet.length, 3); gan(a.giaTri, 180 * ty, 1); gan(a.thanhToan, 100 * ty, 1);
+  assert.equal(a.dung, 2); assert.equal(a.tre, 1); assert.equal(a.giaHan, 1); gan(a.tyLeDung, 200 / 3, 1e-6); assert.equal(a.gts.length, 1);
+  assert.equal(b.quahan, 1);
+});

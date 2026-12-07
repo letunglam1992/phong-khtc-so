@@ -163,16 +163,13 @@
     const duBao12 = g.duBao, duBao01 = Math.min(g.tong, duBao12 + Math.max(0, tocDoTong) * ngayThem01);
     const ntMap = {};
     S.all('hopdong').forEach(h => { const id = L.hdNsId(h); if (!id) return; const x = L.hd(h); if (x.ntChuaTT > 0.5) ntMap[id] = (ntMap[id] || 0) + x.ntChuaTT; });
-    const d0 = nam + '-01-01', dTruoc = U.addDays(g.asOf, -60);
+    // Công thức từng dòng dùng chung với email thứ Hai (src/shared/nhac-viec.js)
     const rows = g.leaves.filter(n => n.sum.tong > 0).map(n => {
-      const h = L.gnHistOf(n.r).slice().sort((a, b) => a.ngay < b.ngay ? -1 : 1), tong = n.sum.tong, gn = n.sum.giaiNgan;
-      const ky = h.filter(x => +x.ngay.slice(0, 4) === nam && x.ngay <= g.asOf), ref = ky.filter(x => x.ngay <= dTruoc).pop() || (ky.length > 1 ? ky[0] : null);
-      const tocDo = ref && ref.ngay < g.asOf ? Math.max(0, (gn - valAt(h, ref.ngay)) / Math.max(1, U.diffDays(g.asOf, ref.ngay))) : (g.daQua > 0 ? gn / Math.max(1, U.diffDays(g.asOf, d0) + 1) : 0);
-      const db12 = Math.min(tong, gn + tocDo * g.conNgay), db01 = Math.min(tong, db12 + tocDo * ngayThem01), nt = Math.min(ntMap[n.r.id] || 0, Math.max(0, tong - gn));
-      const ty01 = U.pct(db01, tong) || 0, thieu = Math.max(0, tong - db01);
-      return { r: n.r, tong, gn, tocDo, db12, db01, ty01, thieu, nt, muc: thieu <= 0.5 ? 'dat' : ty01 < 80 ? 'cao' : ty01 < 95 ? 'tb' : 'thap', ls: !!ref };
+      const tong = n.sum.tong, gn = n.sum.giaiNgan, x = NhacViec.duBaoDong(n.r, tong, gn, nam, g.asOf, g.conNgay, ngayThem01);
+      return Object.assign({ r: n.r, tong, gn, nt: Math.min(ntMap[n.r.id] || 0, Math.max(0, tong - gn)) }, x);
     }).sort((a, b) => b.thieu - a.thieu);
-    return { g, nam, duBao12, duBao01, tocDoTong, ngayThem01, ty12: U.pct(duBao12, g.tong), ty01: U.pct(duBao01, g.tong), thieu01: Math.max(0, g.tong - duBao01), ntChuaTT: U.sum(rows, x => x.nt), rows };
+    const mtt = (S.cfg.gnMucTieuTuan || {})[nam], tuan = NhacViec.tuanGN(g.leaves.map(n => n.r), nam, mtt, U.today());
+    return { g, nam, tuan, mtt, duBao01Tai: d => Math.min(g.tong, g.gn + Math.max(0, tocDoTong) * Math.max(0, U.diffDays(d, g.asOf))), duBao12, duBao01, tocDoTong, ngayThem01, ty12: U.pct(duBao12, g.tong), ty01: U.pct(duBao01, g.tong), thieu01: Math.max(0, g.tong - duBao01), ntChuaTT: U.sum(rows, x => x.nt), rows };
   };
   L.GN_RUI_RO = { cao: ['quahan', 'Nguy cơ cao (dưới 80%)'], tb: ['saphan', 'Cần đôn đốc (80–95%)'], thap: ['dang', 'Gần hết (trên 95%)'], dat: ['hoanthanh', 'Giải ngân hết'] };
 

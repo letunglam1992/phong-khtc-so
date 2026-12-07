@@ -235,6 +235,45 @@
     const m = UI.modal({ title: 'Chọn lần nghiệm thu', size: 'sm', footer: false, body: nt.map((n, i) => '<button class="cmd-i" data-i="' + i + '"><span class="ct">Lần ' + (i + 1) + (n.ngay ? ' — ' + U.fmtDate(n.ngay) : '') + (n.giaTri ? ' · ' + U.fmtShort(U.num(n.giaTri)) : '') + '<span class="t2">' + e(U.trunc(n.noiDung || '', 80)) + '</span></span></button>').join('') });
     UI.on(m.body, 'click', '[data-i]', b => { m.close(true); A.vbXem('Biên bản nghiệm thu', bbNghiemThu(h, +b.dataset.i), 'bb-nghiem-thu'); });
   };
+  // Công văn đôn đốc gửi riêng một đơn vị, kèm phụ lục nội dung dự báo không giải ngân hết đến 31/01 năm sau (L.gnDuBao)
+  function cvDuBao(y, dvId, rows, d) {
+    const c = A.vbCfg(), tenDV = Sc.refName('donvi', dvId) || '[Đơn vị]', tong = U.sum(rows, x => x.tong), gn = U.sum(rows, x => x.gn), db = U.sum(rows, x => x.db01), thieu = U.sum(rows, x => x.thieu);
+    return khung({
+      trichYeu: 'đôn đốc giải ngân dự toán ngân sách năm ' + y + ' trước thời điểm kết thúc năm ngân sách', kinhGui: [tenDV],
+      than: P('Theo số liệu tổng hợp đến ngày ' + U.fmtDate(d.g.asOf) + ', ' + e(tenDV) + ' còn ' + rows.length + ' nội dung dự toán năm ' + y + ' có tiến độ giải ngân chậm: tổng kinh phí được sử dụng ' + fm(tong) + ' đồng, đã giải ngân ' + fm(gn) + ' đồng (' + U.fmtPct(U.pct(gn, tong)) + '). Nếu giữ tốc độ giải ngân hiện tại, đến ngày 31/01/' + (y + 1) + ' (hết thời gian chỉnh lý quyết toán) dự kiến chỉ giải ngân được khoảng ' + fm(db) + ' đồng (' + U.fmtPct(U.pct(db, tong)) + '), còn khoảng ' + fm(thieu) + ' đồng có nguy cơ không sử dụng hết (chi tiết tại Phụ lục kèm theo).') +
+        P('Để bảo đảm hoàn thành kế hoạch giải ngân năm ' + y + ', ' + e(soTen()) + ' đề nghị ' + e(tenDV) + ':') +
+        P('1. Tập trung hoàn thành khối lượng, nghiệm thu và lập hồ sơ thanh toán gửi Kho bạc Nhà nước đối với các nội dung tại Phụ lục; ưu tiên khối lượng đã thực hiện, đã nghiệm thu chưa thanh toán.') +
+        P('2. Đối với nội dung không có khả năng thực hiện, giải ngân hết, báo cáo rõ số kinh phí, nguyên nhân và đề xuất xử lý (chuyển nguồn, hủy dự toán hoặc thu hồi) theo quy định.') +
+        P('3. Báo cáo tiến độ giải ngân hằng tuần (lũy kế đến thứ Sáu) và kết quả thực hiện về Sở (qua ' + e(A.cfg('tenDonVi')) + ') trước ngày …/…/' + y + '.') +
+        P(e(soTen()) + ' đề nghị ' + e(tenDV) + ' khẩn trương triển khai thực hiện./.'),
+      noiNhan: ['Như trên', 'Lãnh đạo Sở', 'Lưu: VT, ' + c.khPhong], ky: c.ky.congvan,
+      phuLuc: '<p class="vb-c"><b>PHỤ LỤC</b></p><p class="vb-c"><b>NỘI DUNG CÓ NGUY CƠ KHÔNG GIẢI NGÂN HẾT DỰ TOÁN NĂM ' + y + '</b></p><p class="vb-c"><i>(Kèm theo Công văn số&nbsp;&nbsp;&nbsp;&nbsp;/' + e(c.khSo + '-' + c.khPhong) + ' ngày&nbsp;&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;&nbsp;/' + y + ' của ' + e(soTen()) + ')</i></p><p class="vb-c">Đơn vị tính: đồng</p>' +
+        '<table class="vb-tbl"><thead><tr><th>TT</th><th>Nội dung</th><th>Kinh phí được sử dụng</th><th>Đã giải ngân đến ' + U.fmtDate(d.g.asOf) + '</th><th>Dự kiến giải ngân đến 31/01/' + (y + 1) + '</th><th>Có nguy cơ không sử dụng hết</th><th>Ghi chú</th></tr></thead><tbody>' +
+        rows.map((x, i) => '<tr><td class="vb-c">' + (i + 1) + '</td><td>' + e((x.r.stt ? x.r.stt + ' ' : '') + x.r.noiDung) + '</td><td class="num">' + fm(x.tong) + '</td><td class="num">' + fm(x.gn) + '</td><td class="num">' + fm(x.db01) + '</td><td class="num">' + fm(x.thieu) + '</td><td>' + (x.nt > 0.5 ? 'Đã nghiệm thu chưa thanh toán ' + fm(x.nt) : '') + '</td></tr>').join('') +
+        '<tr><td></td><td><b>Cộng</b></td><td class="num"><b>' + fm(tong) + '</b></td><td class="num"><b>' + fm(gn) + '</b></td><td class="num"><b>' + fm(db) + '</b></td><td class="num"><b>' + fm(thieu) + '</b></td><td></td></tr></tbody></table>'
+    });
+  }
+  // Chọn đơn vị, mức nguy cơ → mỗi đơn vị một công văn (ghép trong một tệp, mỗi công văn sang trang mới)
+  A.vbDonDocDuBao = (y, f) => {
+    const d = L.gnDuBao(y, f || {}), RR = L.GN_RUI_RO;
+    const nhom = muc => { const m = new Map(); d.rows.filter(x => muc.includes(x.muc) && !NhacViec.daQDThuHoi(x.r)).forEach(x => { const k = x.r.donViId || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(x); }); return Array.from(m.entries()).map(([k, l]) => ({ k, l, thieu: U.sum(l, x => x.thieu) })).sort((a, b) => b.thieu - a.thieu); };
+    if (!nhom(['cao', 'tb']).length) { UI.toast('Không có nội dung dự báo không giải ngân hết để đôn đốc.', 'ok'); return; }
+    const ve = m => { const muc = m.body.querySelector('[data-dbm2]').value === 'cao' ? ['cao'] : ['cao', 'tb'], ds = nhom(muc);
+      m.body.querySelector('[data-dvs]').innerHTML = ds.length ? ds.map(o => '<label class="check" style="display:flex"><input type="checkbox" value="' + e(o.k) + '" checked> <span class="grow">' + e(Sc.refName('donvi', o.k) || '(chưa gắn đơn vị)') + ' — ' + o.l.length + ' nội dung, có thể còn lại ' + U.fmtShort(o.thieu) + '</span></label>').join('') : '<div class="note">Không có nội dung ở mức này.</div>'; return ds; };
+    let ds = [];
+    const m = UI.modal({
+      title: 'Soạn công văn đôn đốc theo dự báo', sub: 'Mỗi đơn vị một công văn, phụ lục là nội dung của đơn vị đó', size: 'sm',
+      body: '<div class="fld"><label for="dbm2">Nội dung đưa vào phụ lục</label><select class="sel" id="dbm2" data-dbm2><option value="cao">' + e(RR.cao[1]) + '</option><option value="tb">' + e(RR.cao[1]) + ' và ' + e(RR.tb[1].toLowerCase()) + '</option></select></div><div class="mt" data-dvs></div>',
+      buttons: ['sp', { label: 'Hủy', on: a => a.close() }, { label: 'Soạn công văn', cls: 'primary', icon: 'doc', on: a => {
+        const chon = new Set(Array.from(a.body.querySelectorAll('[data-dvs] input:checked')).map(x => x.value)), l = ds.filter(o => chon.has(o.k));
+        if (!l.length) { UI.toast('Chọn ít nhất một đơn vị.', 'bad'); return; }
+        a.close(true);
+        A.vbXem('Công văn đôn đốc giải ngân (' + l.length + ' đơn vị)', l.map(o => cvDuBao(y, o.k, o.l, d)).join('<div style="page-break-before:always"></div>'), 'cv-don-doc-du-bao-' + y);
+      } }]
+    });
+    ds = ve(m); m.body.querySelector('[data-dbm2]').onchange = () => { ds = ve(m); };
+  };
+
   A.vbDonDoc = (y, f) => {
     const rows = L.gnDong(y, f || {}).filter(x => x.cham).sort((a, b) => b.con - a.con);
     if (!rows.length) { UI.toast('Không có nội dung giải ngân chậm để đôn đốc.', 'ok'); return; }
