@@ -111,7 +111,8 @@ Quy tắc bắt buộc:
       khung = UI.el('<section class="cb-panel" role="dialog" aria-label="Trợ lý AI" hidden><header class="cb-h"><span class="cb-av" aria-hidden="true">' + ic('spark', 16) + '</span><div class="grow" style="min-width:0"><b>Trợ lý AI</b><div class="small muted" data-hm></div></div><button class="btn icon sm" data-new title="Hội thoại mới" aria-label="Hội thoại mới">' + ic('plus', 16) + '</button><button class="btn icon sm" data-cfg title="Cấu hình AI" aria-label="Cấu hình AI">' + ic('gear', 16) + '</button><button class="btn icon sm" data-x title="Đóng" aria-label="Đóng">' + ic('x', 16) + '</button></header><div class="cb-body" aria-live="polite"></div><form class="cb-f"><textarea class="inp" rows="1" maxlength="600" placeholder="Hỏi về giải ngân, hợp đồng, đấu thầu…" aria-label="Câu hỏi"></textarea><button class="btn primary icon" type="submit" aria-label="Gửi">' + ic('send', 17) + '</button></form></section>');
       document.body.appendChild(nut); document.body.appendChild(khung);
       than = $('.cb-body', khung); o = $('textarea', khung); gui = $('button[type=submit]', khung);
-      const mo = v => { khung.hidden = !v; nut.classList.toggle('on', v); if (v) { ve(); o.focus(); } };
+      // Điện thoại: khung chiếm cả màn hình, không tự đặt con trỏ vào ô nhập (tránh bật bàn phím, phóng to trang trên iPhone)
+      const mo = v => { khung.hidden = !v; nut.classList.toggle('on', v); document.body.classList.toggle('cb-mo', v); if (v) { ve(); if (!matchMedia('(max-width:600px)').matches) o.focus(); } };
       nut.onclick = () => mo(khung.hidden);
       $('[data-x]', khung).onclick = () => mo(false);
       $('[data-cfg]', khung).onclick = caiDat;

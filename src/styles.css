@@ -458,7 +458,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .cb-typing i:nth-child(2){animation-delay:.15s}.cb-typing i:nth-child(3){animation-delay:.3s}
 @keyframes cbt{0%,80%,100%{opacity:.3}40%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.cb-typing i{animation:none}}
-@media (max-width:600px){.cb-panel{right:8px;left:8px;width:auto;bottom:80px;height:calc(100vh - 100px)}.cb-fab{right:14px;bottom:14px}}
+@media (max-width:600px){.cb-panel{inset:0;width:auto;height:100vh;height:100dvh;border:0;border-radius:0;box-shadow:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.cb-fab{right:14px;bottom:14px}.cb-mo .cb-fab,.cb-mo .nav-fab{display:none!important}.cb-mo{overflow:hidden}.cb-f textarea{font-size:16px}.cb-bub{max-width:92%}.cb-h .btn.icon{width:40px;height:40px}}
 @media print{.cb-fab,.cb-panel{display:none!important}}
 /* Thẻ phần mềm chuyên dụng */
 .ext-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
