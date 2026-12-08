@@ -41,8 +41,19 @@
     const bd = $('#nav-badge'); if (bd) { bd.textContent = badgeCache; bd.classList.toggle('hide', !badgeCache); }
     if (A.VBD) A.VBD.badge();
     $('#who').title = 'Giới thiệu, bản quyền · Người dùng: ' + (S.cfg.nguoiDung || 'chưa đặt tên');
-    yearSelect();
+    yearSelect(); vuaTabs(root);
   };
+  // Thanh thẻ dài hơn bề ngang: thu nhỏ chữ, khoảng cách (hai mức); vẫn tràn thì xuống hàng — luôn thấy hết các thẻ
+  function vuaTabs(scope) {
+    $$('.tabs', scope || document).forEach(t => {
+      t.classList.remove('t1', 't2', 't3'); if (!t.clientWidth || t.scrollWidth <= t.clientWidth + 1) return;
+      t.classList.add('t1'); if (t.scrollWidth <= t.clientWidth + 1) return;
+      t.classList.replace('t1', 't2'); if (t.scrollWidth <= t.clientWidth + 1) return;
+      t.classList.replace('t2', 't3');   // vẫn không vừa một hàng: xuống hàng để thấy hết các thẻ, không phải kéo
+    });
+  }
+  A.vuaTabs = vuaTabs;
+  let hgTabs = 0; window.addEventListener('resize', () => { clearTimeout(hgTabs); hgTabs = setTimeout(() => vuaTabs($('#content')), 150); });
   function yearSelect() {
     const sel = $('#year'), cy = +U.today().slice(0, 4), ys = new Set([cy - 1, cy, cy + 1]);
     S.all('nhiemvu').forEach(t => t.nam && ys.add(+t.nam)); S.all('von').forEach(t => t.nam && ys.add(+t.nam)); S.all('ngansach').forEach(t => t.nam && ys.add(+t.nam));
