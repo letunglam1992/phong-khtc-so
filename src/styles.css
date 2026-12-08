@@ -544,3 +544,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .tl-gon { margin-top: 14px; }
 .tl-gon > summary { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .tl-nhom > summary::after { transition: none; } }
+
+/* Nút menu nổi trên điện thoại khi đã kéo xuống */
+.nav-fab{display:none}
+@media (max-width:900px){.nav-fab{position:fixed;left:14px;bottom:14px;z-index:60;width:52px;height:52px;border-radius:50%;border:1px solid var(--border);background:var(--card);color:var(--text);place-items:center;cursor:pointer;box-shadow:var(--sh3)}.app.cuon .nav-fab{display:grid}.app.drawer .nav-fab{display:none}.nav-fab:focus-visible{outline:3px solid var(--accent);outline-offset:3px}}
+@media print{.nav-fab{display:none!important}}
