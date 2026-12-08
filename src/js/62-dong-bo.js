@@ -248,7 +248,25 @@
     const td = $('[data-mc-tudong]', div); if (td) td.onchange = x => S.setCfg({ dbTuDong: x.target.checked });
     $$('[data-sync]', div).forEach(b => b.onclick = () => A.syncCu && A.syncCu(b.dataset.sync));
     veTaiKhoan(div); veSaoLuu(div); veNhacViec(div);
+    nhomThietLap(root);
   };
+  // Thu gọn trang Thiết lập: xếp các thẻ vào từng nhóm, mỗi lần hiện một nhóm (nhớ nhóm đang xem). Thẻ chưa xếp nhóm vào "Chung".
+  const NHOM_TL = [
+    ['chung', 'Đơn vị, cảnh báo', /Đơn vị và người sử dụng|Ngưỡng cảnh báo|Giới thiệu/],
+    ['saoluu', 'Sao lưu, khôi phục', /Sao lưu/],
+    ['maychu', 'Máy chủ, tài khoản, email', /Máy chủ|Tài khoản cán bộ|Email nhắc việc/],
+    ['danhmuc', 'Danh mục, mẫu văn bản', /Danh mục dùng chung|Văn bản sinh từ dữ liệu|Quy trình lựa chọn nhà thầu|Từ điển sửa lỗi|Dữ liệu tham khảo/]
+  ];
+  function nhomThietLap(root) {
+    const cards = $$('.card', root).filter(c => !c.parentElement.closest('.card')); if (!cards.length) return;
+    const nhomCua = c => { const t = (($('h3', c) || {}).textContent || ''); const n = NHOM_TL.find(x => x[2].test(t)); return n ? n[0] : 'chung'; };
+    const ds = NHOM_TL.map(n => ({ k: n[0], ten: n[1], cs: cards.filter(c => nhomCua(c) === n[0]) })).filter(n => n.cs.length);
+    // Mặc định thu gọn tất cả; bấm tên nhóm mới mở. Nhớ nhóm đang mở trong phiên làm việc (vẽ lại trang không đóng nhóm)
+    const mo = A.vs.tlMo || (A.vs.tlMo = {}), tenThe = c => (($('h3', c) || {}).textContent || '').replace(/\s*\(.*\)\s*$/, '');
+    root.innerHTML = '<div class="stack">' + ds.map(n => '<details class="card tl-nhom" data-tln="' + n.k + '"' + (mo[n.k] ? ' open' : '') + '><summary class="card-h"><h3>' + e(n.ten) + '</h3><div class="sub">' + n.cs.map(c => e(tenThe(c))).join(' · ') + '</div></summary><div class="' + (n.cs.length > 1 ? 'grid2 ' : '') + 'tl-b"><div class="stack"></div><div class="stack"></div></div></details>').join('') + '</div>';
+    ds.forEach(n => { const cot = $$('.tl-b > .stack', $('[data-tln="' + n.k + '"]', root)); n.cs.forEach((c, i) => cot[i % 2].appendChild(c)); });
+    $$('details[data-tln]', root).forEach(d => d.addEventListener('toggle', () => { mo[d.dataset.tln] = d.open; }));
+  }
   let daKhoiDong = false;
   MC.khoiDongMot = () => { if (daKhoiDong) return; daKhoiDong = true; MC.khoiDong(); };
 })(App);
