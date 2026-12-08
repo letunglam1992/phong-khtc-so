@@ -42,10 +42,10 @@
   const soDu = () => A.cfg('coQuan'), soTen = () => A.cfg('coQuan').replace(/\s+tỉnh\s+.*$/i, '');
   /* ---------- Khung văn bản theo thể thức ---------- */
   const nam = () => U.today().slice(0, 4);
-  // o: {phong: true nếu Phòng ban hành, soKH: 'TTr' | 'QĐ' | 'BB' | '' (công văn), tenLoai, trichYeu, kinhGui:[], than: html, noiNhan:[], ky:{qh,cv,ten} | hai:[{cv,ten},{cv,ten}], phuLuc: html}
+  // o.kyHieu: ghi đè ký hiệu (vd. báo cáo của Phòng 'BC-KHTC'). o: {phong: true nếu Phòng ban hành, soKH: 'TTr' | 'QĐ' | 'BB' | '' (công văn), tenLoai, trichYeu, kinhGui:[], than: html, noiNhan:[], ky:{qh,cv,ten} | hai:[{cv,ten},{cv,ten}], phuLuc: html}
   function khung(o) {
     const c = A.vbCfg(), coQuanBH = o.phong ? A.cfg('tenDonVi').toUpperCase() : c.tenSo, chuQuan = o.phong ? c.tenSo : c.chuQuan;
-    const kh = o.soKH ? o.soKH + '-' + c.khSo + (o.phong ? '-' + c.khPhong : '') : c.khSo + '-' + c.khPhong;
+    const kh = o.kyHieu ? o.kyHieu : o.soKH ? o.soKH + '-' + c.khSo + (o.phong ? '-' + c.khPhong : '') : c.khSo + '-' + c.khPhong;
     const ngay = '<i>' + e(c.diaDanh) + ', ngày&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;tháng&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;năm ' + nam() + '</i>';
     let h = '<table class="vb-hd"><tr><td style="width:42%">' + e(chuQuan) + '<br><b>' + e(coQuanBH) + '</b><div class="vb-gach"></div>Số:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/' + e(kh) + (o.soKH ? '' : '<div class="vb-vv">V/v ' + e(o.trichYeu) + '</div>') + '</td><td style="width:58%"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b class="vb-tn">Độc lập - Tự do - Hạnh phúc</b><div class="vb-gach dai"></div>' + ngay + '</td></tr></table>';
     if (o.soKH) h += '<p class="vb-loai">' + e(o.tenLoai) + '</p><p class="vb-ty">' + e(o.trichYeu) + '</p><div class="vb-gach"></div>';
