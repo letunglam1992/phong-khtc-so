@@ -8,15 +8,18 @@
   /* ---------- Bộ dựng văn bản báo cáo: sinh đồng thời HTML (xem, in, Word) và bảng (Excel) ---------- */
   function Doc() {
     const d = { html: '', sheets: [], text: [] };
-    d.h2 = t => { d.html += '<h2>' + e(t) + '</h2>'; d.text.push('', t); };
-    d.h3 = t => { d.html += '<h3>' + e(t) + '</h3>'; d.text.push(t); };
+    let n3 = 0;   // mục cấp 2 tự đánh số 1, 2, 3… (đánh lại sau mỗi mục La Mã); tiêu đề đã có số thì giữ
+    d.h2 = t => { n3 = 0; d.html += '<h2>' + e(t) + '</h2>'; d.text.push('', t); };
+    d.h3 = t => { const m = /^(\d+)\.\s/.exec(t); if (m) n3 = +m[1]; else t = (++n3) + '. ' + t; d.html += '<h3>' + e(t) + '</h3>'; d.text.push(t); };
     d.p = t => { d.html += '<p>' + e(t) + '</p>'; d.text.push(t); };
     d.li = arr => { arr.forEach(t => { d.html += '<p>- ' + e(t) + '</p>'; d.text.push('- ' + t); }); };
     // cols: [{t:'Tiêu đề', num:true, w:20}], rows: mảng mảng; foot: mảng
     d.table = (name, cols, rows, foot) => {
-      if (!rows.length) { d.p('(Không có dữ liệu.)'); return; }
+      if (!rows.length) { d.p('Không phát sinh.'); return; }
+      const tien = rows.concat(foot ? [foot] : []).some(r => r.some((v, j) => cols[j] && cols[j].num && !cols[j].pct && Math.abs(+v || 0) >= 1e6));
+      if (tien) d.html += '<p class="vb-dvt">Đơn vị tính: đồng</p>';
       const cell = (v, c) => '<td class="' + (c.num ? 'num' : '') + '">' + e(c.num ? (v === '' || v === null || v === undefined ? '' : (c.pct ? U.fmtPct(v) : U.fmtMoney(v))) : v) + '</td>';
-      d.html += '<table><thead><tr><th>TT</th>' + cols.map(c => '<th>' + e(c.t) + '</th>').join('') + '</tr></thead><tbody>' + rows.map((r, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td>' + r.map((v, j) => cell(v, cols[j])).join('') + '</tr>').join('') + (foot ? '<tr style="font-weight:bold"><td></td>' + foot.map((v, j) => cell(v, cols[j])).join('') + '</tr>' : '') + '</tbody></table>';
+      d.html += '<table class="bc-tbl' + (cols.length >= 8 ? ' rong' : '') + '"><thead><tr><th>TT</th>' + cols.map(c => '<th>' + e(c.t) + '</th>').join('') + '</tr></thead><tbody>' + rows.map((r, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td>' + r.map((v, j) => cell(v, cols[j])).join('') + '</tr>').join('') + (foot ? '<tr class="tong"><td></td>' + foot.map((v, j) => cell(v, cols[j])).join('') + '</tr>' : '') + '</tbody></table>';
       const num = (v, c) => c.num && v !== '' && v !== null && v !== undefined ? (c.pct ? Math.round(v * 100) / 100 : +v) : (v === null || v === undefined ? '' : v);
       d.sheets.push({ name, aoa: [['TT'].concat(cols.map(c => c.t))].concat(rows.map((r, i) => [i + 1].concat(r.map((v, j) => num(v, cols[j]))))).concat(foot ? [[''].concat(foot.map((v, j) => num(v, cols[j])))] : []), widths: [5].concat(cols.map(c => c.w || (c.num ? 18 : 30))) });
       d.text.push('[Bảng: ' + name + ' — ' + rows.length + ' dòng]');
@@ -30,6 +33,7 @@
     nhiemvu(d, P) {
       const all = S.all('nhiemvu').filter(t => (!P.nhom || String(t.nhom) === P.nhom) && (!P.cb || t.chuTriId === P.cb || (t.phoiHopIds || []).includes(P.cb)));
       const rel = all.filter(t => (t.trangThai === 'hoanthanh' && L.inRange(t.ngayHT, P.from, P.to)) || (L.open(t) && (!t.ngayGiao || t.ngayGiao <= P.to) && (+t.nam <= +P.to.slice(0, 4))));
+      if (!rel.length) { d.p('Không có nhiệm vụ nào trong kỳ và phạm vi báo cáo.'); return; }
       const st = L.nvStats(rel);
       d.p('Trong kỳ, Phòng theo dõi ' + st.tong + ' nhiệm vụ; đã hoàn thành ' + st.hoanthanh + ' nhiệm vụ' + (st.tong ? ' (' + U.fmtPct(st.tyLeHT) + ')' : '') + (st.treHan ? ', trong đó ' + st.treHan + ' nhiệm vụ hoàn thành trễ hạn' : '') + '; đang thực hiện ' + st.dang + '; chưa triển khai ' + st.chua + '; quá hạn ' + st.quahan + '; sắp đến hạn ' + st.saphan + '; chưa phân công cán bộ chủ trì ' + st.chuaPC + '.');
       d.h3('Tổng hợp theo lĩnh vực');
@@ -48,6 +52,7 @@
     },
     duan(d, P) {
       const list = S.all('duan').filter(x => (!P.duan || x.id === P.duan) && (!P.cb || x.canBoId === P.cb)).filter(x => { const a = x.batDau, b = x.ketThuc; return !(a && a > P.to) && !(b && b < P.from && (x.trangThai === 'hoanthanh' || x.trangThai === 'quyettoan')); });
+      if (!list.length) { d.p('Chưa có chương trình, dự án nào trong phạm vi báo cáo.'); return; }
       const vs = list.map(x => ({ x, v: L.da(x) }));
       d.p('Phòng đang theo dõi ' + list.length + ' chương trình, dự án, nhiệm vụ với tổng mức đầu tư, dự toán ' + U.fmtMoney(U.sum(list, x => x.tmdt)) + ' đồng; ' + vs.filter(q => q.v.xong).length + ' đã hoàn thành; ' + vs.filter(q => q.v.cham).length + ' chậm tiến độ; ' + vs.filter(q => q.v.nguyCo).length + ' có nguy cơ chậm.');
       d.table('Chuong trinh du an', [{ t: 'Chương trình, dự án', w: 60 }, { t: 'Chủ đầu tư', w: 24 }, N('Tổng mức đầu tư (đồng)'), { t: 'Thời gian thực hiện', w: 22 }, N('Tiến độ (%)'), N('Kế hoạch vốn (đồng)'), N('Đã giải ngân (đồng)'), PC('Tỷ lệ GN'), { t: 'Tình trạng', w: 20 }, { t: 'Cán bộ theo dõi', w: 16 }],
@@ -59,6 +64,7 @@
     },
     giaingan(d, P) {
       const y = +P.to.slice(0, 4), all = S.all('von').filter(v => +v.nam === y && (!P.duan || v.duAnId === P.duan)).map(L.von);
+      if (!all.length) { d.p('Chưa có số liệu kế hoạch vốn đầu tư năm ' + y + (P.duan ? ' của chương trình, dự án đã chọn' : '') + ' trong phần mềm (nhập tại trang Kế hoạch vốn đầu tư).'); return; }
       const kh = U.sum(all, o => o.kh), gn = U.sum(all, o => o.gn);
       d.p('Năm ' + y + ': kế hoạch vốn giao đầu năm ' + U.fmtMoney(U.sum(all, o => o.khDauNam)) + ' đồng; kế hoạch vốn sau điều chỉnh ' + U.fmtMoney(kh) + ' đồng; đã giải ngân ' + U.fmtMoney(gn) + ' đồng, đạt ' + U.fmtPct(U.pct(gn, kh)) + ' kế hoạch; còn lại chưa giải ngân ' + U.fmtMoney(kh - gn) + ' đồng. Số giải ngân là số lũy kế mới nhất đã nhập của từng dòng vốn.');
       d.h3('Theo nguồn vốn');
@@ -74,6 +80,7 @@
     },
     ngansach(d, P) {
       const y = +P.to.slice(0, 4), tree = L.nsTree(y, P.dv || null), T = tree.total;
+      if (!tree.count) { d.p('Chưa có số liệu dự toán ngân sách năm ' + y + (P.dv ? ' của đơn vị đã chọn' : '') + ' trong phần mềm.'); return; }
       d.p('Năm ' + y + (P.dv ? ', ' + S.get('donvi', P.dv).ten : ', toàn bộ các đơn vị đã nhập') + ': dự toán giao đầu năm ' + U.fmtMoney(T.duToan) + ' đồng; chuyển nguồn ' + U.fmtMoney(T.chuyenNguon) + ' đồng; bổ sung ' + U.fmtMoney(T.boSung) + ' đồng; điều chỉnh tăng ' + U.fmtMoney(T.dcTang) + ' đồng, giảm ' + U.fmtMoney(T.dcGiam) + ' đồng; thu hồi ' + U.fmtMoney(T.thuHoi) + ' đồng; tiết kiệm ' + U.fmtMoney(T.tietKiem) + ' đồng. Tổng kinh phí được sử dụng ' + U.fmtMoney(T.tong) + ' đồng; đã giải ngân, thanh toán ' + U.fmtMoney(T.giaiNgan) + ' đồng, đạt ' + U.fmtPct(T.tyLe) + '; còn lại ' + U.fmtMoney(T.conLai) + ' đồng' + (T.quyetToan ? '; số quyết toán ' + U.fmtMoney(T.quyetToan) + ' đồng' : '') + '.');
       if (!P.dv) { d.h3('Theo đơn vị dự toán'); const r = L.nsByDonVi(y); d.table('Du toan theo don vi', [{ t: 'Đơn vị', w: 44 }, N('Dự toán đầu năm'), N('Tổng được sử dụng'), N('Đã giải ngân'), N('Còn lại'), N('Quyết toán'), PC('Tỷ lệ GN')], r.map(x => [x.dv.ten, x.total.duToan, x.total.tong, x.total.giaiNgan, x.total.conLai, x.total.quyetToan, x.total.tyLe === null ? '' : x.total.tyLe]), ['Cộng', T.duToan, T.tong, T.giaiNgan, T.conLai, T.quyetToan, T.tyLe === null ? '' : T.tyLe]); }
       d.h3('Dự toán – thực hiện – quyết toán theo nhóm kinh phí');
@@ -101,6 +108,7 @@
     },
     taisan(d, P) {
       const all = S.all('taisan').filter(t => !P.dv || t.donViId === P.dv);
+      if (!all.length) { d.p('Chưa có số liệu tài sản công' + (P.dv ? ' của đơn vị đã chọn' : '') + ' trong phần mềm.'); return; }
       d.p((P.dv ? S.get('donvi', P.dv).ten : 'Các đơn vị đã nhập') + ' đang theo dõi ' + U.fmtNum(U.sum(all, t => U.num(t.soLuong) || 1), 0) + ' tài sản (' + all.length + ' dòng), tổng nguyên giá ' + U.fmtMoney(U.sum(all, t => t.nguyenGia)) + ' đồng, giá trị còn lại ' + U.fmtMoney(U.sum(all, t => t.conLai)) + ' đồng.');
       const tb = (name, key) => { const g = L.tsGroup(all, key); d.table(name, [{ t: 'Nhóm', w: 44 }, N('Số lượng'), N('Nguyên giá'), N('Giá trị còn lại')], g.map(x => [x.k, x.n, x.nguyenGia, x.conLai]), ['Cộng', U.sum(g, x => x.n), U.sum(g, x => x.nguyenGia), U.sum(g, x => x.conLai)]); };
       d.h3('Theo đơn vị sử dụng'); tb('Tai san theo don vi', t => Sc.refName('donvi', t.donViId));
@@ -132,6 +140,7 @@
     },
     dauthau(d, P) {
       const t = L.dtTong({ duan: P.duan, cb: P.cb }), viec = L.dtViec({ duan: P.duan, cb: P.cb });
+      if (!t.soGT && !t.soHD) { d.p('Chưa có gói thầu, hợp đồng nào trong phạm vi báo cáo.'); return; }
       d.p('Sở đang theo dõi ' + t.soGT + ' gói thầu, nội dung mua sắm với tổng giá gói thầu ' + U.fmtMoney(t.giaGT) + ' đồng; trong đó ' + t.soChuaTC + ' gói chưa tổ chức lựa chọn nhà thầu, ' + t.soDangLC + ' gói đang lựa chọn nhà thầu, ' + t.soCoKQ + ' gói đã có kết quả với tổng giá trúng thầu ' + U.fmtMoney(t.giaTrung) + ' đồng' + (t.tietKiem ? ', giá trị tiết kiệm ' + U.fmtMoney(t.tietKiem) + ' đồng (' + U.fmtPct(t.tyLeTK) + ')' : '') + '.');
       d.p('Có ' + t.soHD + ' hợp đồng (' + t.soHDDang + ' đang thực hiện), tổng giá trị sau điều chỉnh ' + U.fmtMoney(t.giaHD) + ' đồng; đã nghiệm thu ' + U.fmtMoney(t.daNT) + ' đồng; đã thanh toán ' + U.fmtMoney(t.daTT) + ' đồng (' + U.fmtPct(t.tyLeTT) + '); tạm ứng chưa thu hồi ' + U.fmtMoney(t.tamUngCon) + ' đồng.' + (t.quaHanLC || t.quaHanHD ? ' Có ' + t.quaHanLC + ' gói thầu quá thời hạn lựa chọn nhà thầu và ' + t.quaHanHD + ' hợp đồng quá thời hạn thực hiện.' : ''));
       d.h3('Tình hình theo bước lựa chọn nhà thầu');
@@ -208,15 +217,25 @@
     else SEC[P.type](d, P);
     const title = P.type === 'ky' ? 'Kết quả thực hiện nhiệm vụ ' + P.label + (P.kind === 'thang' || P.kind === 'quy' ? '; phương hướng, nhiệm vụ trọng tâm kỳ tới' : '') : ty[2] + ' ' + P.label;
     const filt = [P.nhom ? 'lĩnh vực: ' + A.nhomTen(P.nhom) : '', P.dv ? 'đơn vị: ' + S.get('donvi', P.dv).ten : '', P.duan ? 'dự án: ' + U.trunc(S.get('duan', P.duan).ten, 60) : '', P.cb ? 'cán bộ: ' + S.get('canbo', P.cb).hoTen : ''].filter(Boolean).join('; ');
-    const t = U.today();
-    const html = '<div class="qh"><div>' + e(A.cfg('coQuan').toUpperCase()) + '<b>' + e(A.cfg('tenDonVi').toUpperCase()) + '</b></div><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><b>Độc lập - Tự do - Hạnh phúc</b><i>Sơn La, ngày ' + +t.slice(8) + ' tháng ' + +t.slice(5, 7) + ' năm ' + t.slice(0, 4) + '</i></div></div><h1>BÁO CÁO</h1><div class="sub"><b>' + e(title) + '</b><br>(Kỳ báo cáo từ ' + U.fmtDate(P.from) + ' đến ' + U.fmtDate(P.to) + (filt ? '; ' + e(filt) : '') + ')</div>' + d.html + '<div class="src">Báo cáo được tổng hợp tự động từ dữ liệu đã nhập trong phần mềm tại thời điểm ' + U.fmtDateTime(U.nowStamp()) + '; tình trạng nhiệm vụ, dự án tính theo ngày lập báo cáo. Cần rà soát, bổ sung nhận định trước khi ký ban hành.</div><div class="sign"><div></div><div><b>' + e(A.cfg('tenDonVi').toUpperCase()) + '</b></div></div>';
-    return { title, html, sheets: d.sheets, text: ['BÁO CÁO', title, 'Kỳ báo cáo từ ' + U.fmtDate(P.from) + ' đến ' + U.fmtDate(P.to)].concat(d.text).join('\n') };
+    const bh = P.bh === 'so' ? 'so' : 'phong', c = A.vbCfg(), tenBH = bh === 'so' ? A.cfg('coQuan').replace(/\s+tỉnh\s+.*$/i, '') : A.cfg('tenDonVi');
+    const thuong = s => s.charAt(0).toLowerCase() + s.slice(1);
+    const noiNhan = (P.noiNhan && P.noiNhan.length ? P.noiNhan : A.BC_NOI_NHAN[bh]);
+    const moDau = '<p>' + e(tenBH) + ' báo cáo ' + e(thuong(title)) + ' (kỳ báo cáo từ ngày ' + U.fmtDate(P.from) + ' đến ngày ' + U.fmtDate(P.to) + (filt ? '; phạm vi: ' + e(filt) : '') + '), cụ thể như sau:</p>';
+    const ketLuan = '<p>Trên đây là báo cáo ' + e(thuong(title)) + (bh === 'so' ? ' của ' + e(tenBH) + './.' : '. ' + e(tenBH) + ' kính báo cáo Lãnh đạo Sở xem xét, chỉ đạo./.') + '</p>';
+    const html = A.vbKhung({ phong: bh === 'phong', soKH: 'BC', tenLoai: 'BÁO CÁO', trichYeu: title, than: moDau + d.html + ketLuan, noiNhan, ky: bh === 'so' ? c.ky.congvan : c.ky.totrinh });
+    const ghiChu = 'Dự thảo tổng hợp tự động từ dữ liệu đã nhập lúc ' + U.fmtDateTime(U.nowStamp()) + '; tình trạng nhiệm vụ, dự án tính theo ngày lập. Số, ngày văn bản để trống đến khi ký ban hành (Điều 15 Nghị định 30/2020/NĐ-CP). Cần rà soát số liệu, bổ sung nhận định trước khi trình ký.';
+    return { title, html, ghiChu, sheets: d.sheets, phamVi: 'Kỳ báo cáo từ ngày ' + U.fmtDate(P.from) + ' đến ngày ' + U.fmtDate(P.to) + (filt ? '; phạm vi: ' + filt : ''), text: ['BÁO CÁO', title, 'Kỳ báo cáo từ ' + U.fmtDate(P.from) + ' đến ' + U.fmtDate(P.to) + (filt ? '; ' + filt : '')].concat(d.text).join('\n') };
   };
-
+  A.BC_NOI_NHAN = { phong: ['Lãnh đạo Sở (để báo cáo)', 'Lưu: KHTC'], so: ['Ban Giám đốc Sở', 'Lưu: VT, KHTC'] };
+  // Bộ lọc có tác dụng với từng loại báo cáo (loại khác không hiện, không ghi vào phạm vi)
+  const LOC = { ky: [], nhiemvu: ['nhom', 'cb'], duan: ['duan', 'cb'], giaingan: ['duan'], gnns: ['dv', 'cb'], ngansach: ['dv'], taisan: ['dv'], dauthau: ['duan', 'cb'], canbo: ['cb'], dotxuat: ['nhom', 'dv', 'duan', 'cb'] };
+  const BC_CSS = 'h2{font-size:14pt;font-weight:bold;margin:12pt 0 4pt;text-align:left}h3{font-size:14pt;font-weight:bold;font-style:normal;margin:8pt 0 4pt;text-indent:1cm}.vb-dvt{text-align:right;font-style:italic;text-indent:0;font-size:12pt;margin:4pt 0 0}' +
+    '.bc-tbl{width:100%;font-size:11pt;margin:2pt 0 8pt}.bc-tbl.rong{font-size:10pt}.bc-tbl th,.bc-tbl td{border:1px solid #000;padding:3pt 4pt;vertical-align:top;text-indent:0}.bc-tbl th{text-align:center;font-weight:bold}.bc-tbl td.num{text-align:right;white-space:nowrap}.bc-tbl tr.tong td{font-weight:bold}';
   A.views.baocao = {
     title: 'Báo cáo, thống kê', sub: 'Tổng hợp tự động từ dữ liệu đã nhập — xem trước, in, lưu PDF, xuất Excel và Word',
     render(root) {
       const t = U.today(), St = A.vs.bc || (A.vs.bc = { type: 'ky', kind: 'thang', n: +t.slice(5, 7), y: A.year() || +t.slice(0, 4), from: t.slice(0, 8) + '01', to: t, nhom: '', dv: '', duan: '', cb: '', secs: ['nhiemvu', 'duan', 'giaingan'] });
+      if (!St.bh) St.bh = 'phong'; const loc = LOC[St.type] || [];
       const sel = (k, label, opts, w) => '<div class="fld" style="min-width:' + (w || 150) + 'px"><label for="bc_' + k + '">' + label + '</label><select class="sel" id="bc_' + k + '">' + opts.map(o => '<option value="' + e(o[0]) + '"' + (String(St[k]) === String(o[0]) ? ' selected' : '') + '>' + e(o[1]) + '</option>').join('') + '</select></div>';
       const nOpts = St.kind === 'thang' ? Array.from({ length: 12 }, (_, i) => [i + 1, 'Tháng ' + (i + 1)]) : St.kind === 'quy' ? [1, 2, 3, 4].map(i => [i, 'Quý ' + U.roman(i)]) : null;
       root.innerHTML = '<div class="card no-print"><div class="card-b"><div class="gap" style="align-items:flex-end">' +
@@ -224,9 +243,10 @@
         sel('kind', 'Kỳ báo cáo', [['thang', 'Tháng'], ['quy', 'Quý'], ['6thang', '6 tháng đầu năm'], ['9thang', '9 tháng'], ['nam', 'Cả năm'], ['tuy', 'Tùy chọn từ ngày – đến ngày']], 190) +
         (nOpts ? sel('n', St.kind === 'thang' ? 'Tháng' : 'Quý', nOpts, 110) : '') +
         (St.kind === 'tuy' ? '<div class="fld"><label for="bc_from">Từ ngày</label><input class="inp" type="date" id="bc_from" value="' + St.from + '"></div><div class="fld"><label for="bc_to">Đến ngày</label><input class="inp" type="date" id="bc_to" value="' + St.to + '"></div>' : '<div class="fld" style="width:100px"><label for="bc_y">Năm</label><input class="inp" type="number" id="bc_y" min="2000" max="2100" value="' + St.y + '"></div>') + '</div>' +
-        '<div class="gap mt" style="align-items:flex-end">' + sel('nhom', 'Lĩnh vực', [['', 'Tất cả lĩnh vực']].concat(A.NHOM.map(n => [n[0], n[2]])), 200) + sel('dv', 'Đơn vị', [['', 'Tất cả đơn vị']].concat(S.all('donvi').map(x => [x.id, x.tenTat || x.ten])), 180) + sel('duan', 'Chương trình, dự án', [['', 'Tất cả dự án']].concat(S.all('duan').map(x => [x.id, U.trunc(x.ten, 60)])), 240) + sel('cb', 'Cán bộ', [['', 'Tất cả cán bộ']].concat(S.all('canbo').map(x => [x.id, x.hoTen])), 180) + '</div>' +
+        '<div class="gap mt" style="align-items:flex-end">' + (loc.includes('nhom') ? sel('nhom', 'Lĩnh vực', [['', 'Tất cả lĩnh vực']].concat(A.NHOM.map(n => [n[0], n[2]])), 200) : '') + (loc.includes('dv') ? sel('dv', 'Đơn vị', [['', 'Tất cả đơn vị']].concat(S.all('donvi').map(x => [x.id, x.tenTat || x.ten])), 180) : '') + (loc.includes('duan') ? sel('duan', 'Chương trình, dự án', [['', 'Tất cả dự án']].concat(S.all('duan').map(x => [x.id, U.trunc(x.ten, 60)])), 240) : '') + (loc.includes('cb') ? sel('cb', 'Cán bộ', [['', 'Tất cả cán bộ']].concat(S.all('canbo').map(x => [x.id, x.hoTen])), 180) : '') +
+          sel('bh', 'Cơ quan ban hành', [['phong', 'Phòng (báo cáo Lãnh đạo Sở)'], ['so', 'Sở (ký thay Giám đốc)']], 220) + '<div class="fld"><button class="btn" data-nn>' + ic('edit', 16) + 'Nơi nhận, người ký</button></div></div>' +
         (St.type === 'dotxuat' ? '<div class="fld mt"><span class="lb">Nội dung đưa vào báo cáo đột xuất</span><div class="checks">' + TYPES.filter(x => !['ky', 'dotxuat'].includes(x[0])).map(x => '<label class="check"><input type="checkbox" data-sec="' + x[0] + '"' + (St.secs.includes(x[0]) ? ' checked' : '') + '> ' + e(x[2]) + '</label>').join('') + '</div></div>' : '') +
-        '<div class="gap mt"><button class="btn primary" data-do="print">' + ic('print', 16) + 'In / Lưu PDF</button><button class="btn" data-do="xlsx">' + ic('download', 16) + 'Xuất Excel</button><button class="btn" data-do="doc">' + ic('doc', 16) + 'Xuất Word</button><button class="btn" data-do="copy">' + ic('copy', 16) + 'Sao chép nội dung</button><span class="small muted">Bộ lọc chỉ áp dụng cho những phần báo cáo có trường tương ứng. Để lưu PDF: bấm In rồi chọn máy in "Lưu dưới dạng PDF".</span></div></div></div><div class="paper mt" data-paper></div>';
+        '<div class="gap mt"><button class="btn primary" data-do="print">' + ic('print', 16) + 'In / Lưu PDF</button><button class="btn" data-do="xlsx">' + ic('download', 16) + 'Xuất Excel</button><button class="btn" data-do="doc">' + ic('doc', 16) + 'Xuất Word</button><button class="btn" data-do="copy">' + ic('copy', 16) + 'Sao chép nội dung</button><span class="small muted">Lưu PDF: bấm In, chọn máy in "Lưu dưới dạng PDF".</span></div></div></div><div class="note mt no-print" data-gc></div><style>' + A.vbCssScoped('.bc-giay', BC_CSS) + '</style><div class="paper bc-giay mt" data-paper></div>';
       const period = () => {
         if (St.kind === 'tuy') { const f = U.isISO(St.from) ? St.from : t, to = U.isISO(St.to) && St.to >= f ? St.to : f; const len = U.diffDays(to, f) + 1; return { from: f, to, label: 'từ ngày ' + U.fmtDate(f) + ' đến ngày ' + U.fmtDate(to), next: [U.addDays(to, 1), U.addDays(to, len)] }; }
         const n = St.kind === 'thang' ? Math.min(12, Math.max(1, +St.n || 1)) : St.kind === 'quy' ? Math.min(4, Math.max(1, +St.n || 1)) : 0;
@@ -237,19 +257,29 @@
         return { from: p[0], to: p[1], label: p[2], next: nx };
       };
       let rep = null;
-      const draw = () => { try { rep = A.buildReport(Object.assign({}, St, period())); $('[data-paper]', root).innerHTML = rep.html; } catch (er) { console.error(er); $('[data-paper]', root).innerHTML = '<p>Không dựng được báo cáo: ' + e(er.message) + '</p>'; } };
-      ['type', 'kind', 'n', 'nhom', 'dv', 'duan', 'cb'].forEach(k => { const el = $('#bc_' + k, root); if (el) el.onchange = () => { St[k] = el.value; if (k === 'kind') St.n = St.kind === 'thang' ? +t.slice(5, 7) : Math.ceil(+t.slice(5, 7) / 3); if (k === 'type' || k === 'kind') A.render(); else draw(); }; });
+      const thamSo = () => { const o = Object.assign({}, St, period()); ['nhom', 'dv', 'duan', 'cb'].forEach(k => { if (!loc.includes(k)) o[k] = ''; }); o.noiNhan = (S.cfg.bcNoiNhan || {})[St.bh || 'phong']; return o; };
+      const draw = () => { try { rep = A.buildReport(thamSo()); $('[data-paper]', root).innerHTML = rep.html; $('[data-gc]', root).textContent = rep.ghiChu; } catch (er) { console.error(er); $('[data-paper]', root).innerHTML = '<p>Không dựng được báo cáo: ' + e(er.message) + '</p>'; } };
+      ['type', 'kind', 'n', 'nhom', 'dv', 'duan', 'cb', 'bh'].forEach(k => { const el = $('#bc_' + k, root); if (el) el.onchange = () => { St[k] = el.value; if (k === 'kind') St.n = St.kind === 'thang' ? +t.slice(5, 7) : Math.ceil(+t.slice(5, 7) / 3); if (k === 'type' || k === 'kind') A.render(); else draw(); }; });
       ['y', 'from', 'to'].forEach(k => { const el = $('#bc_' + k, root); if (el) el.onchange = () => { St[k] = k === 'y' ? (+el.value >= 2000 && +el.value <= 2100 ? +el.value : St.y) : el.value; draw(); }; });
       $$('[data-sec]', root).forEach(c => c.onchange = () => { St.secs = $$('[data-sec]', root).filter(x => x.checked).map(x => x.dataset.sec); draw(); });
       draw();
-      const fn = () => U.norm(rep.title).replace(/[^a-z0-9]+/g, '-').slice(0, 60) + '-' + UI.stamp();
+      const fn = () => U.norm(rep.title).replace(/[^a-z0-9]+/g, '-').slice(0, 90) + '-' + UI.stamp();
       UI.on(root, 'click', '[data-do]', async b => {
         const k = b.dataset.do;
-        if (k === 'print') window.print();
-        else if (k === 'xlsx') { if (!rep.sheets.length) { UI.toast('Báo cáo này không có bảng số liệu để xuất Excel. Hãy dùng Xuất Word.', 'bad'); return; } const used = {}; UI.xlsx(fn() + '.xlsx', rep.sheets.map(s => { let n = s.name.slice(0, 28); if (used[n]) n = n.slice(0, 25) + ' ' + (++used[n]); else used[n] = 1; return Object.assign({}, s, { name: n }); })); UI.toast('Đã xuất ' + rep.sheets.length + ' bảng ra Excel.', 'ok'); }
-        else if (k === 'doc') { const css = 'body{font-family:"Times New Roman";font-size:14pt;line-height:1.4}h1{font-size:14pt;text-align:center}h2,h3{font-size:14pt}h3{font-style:italic}p{text-align:justify;margin:4pt 0}table{border-collapse:collapse;width:100%;font-size:11pt}th,td{border:1px solid #000;padding:3pt 5pt;vertical-align:top}th{text-align:center}td.num{text-align:right}.qh{display:table;width:100%;text-align:center;font-size:13pt}.qh>div{display:table-cell;width:50%}.qh b{display:block}.sub{text-align:center;font-style:italic}.src{font-size:11pt;font-style:italic}.sign{text-align:right;margin-top:24pt}'; UI.download(new Blob(['﻿<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>' + e(rep.title) + '</title><style>@page{size:A4;margin:2cm 1.5cm 2cm 3cm}' + css + '</style></head><body>' + rep.html + '</body></html>'], { type: 'application/msword' }), fn() + '.doc'); UI.toast('Đã xuất tệp Word.', 'ok'); }
+        if (k === 'print') A.vbIn(rep.title, rep.html, BC_CSS);
+        else if (k === 'xlsx') { if (!rep.sheets.length) { UI.toast('Báo cáo này không có bảng số liệu để xuất Excel. Hãy dùng Xuất Word.', 'bad'); return; } const used = {}; const dau = [[('Báo cáo ' + rep.title).toUpperCase()], [rep.phamVi], [A.cfg('tenDonVi') + ' — số liệu đến ngày ' + U.fmtDate(U.today())], []]; UI.xlsx(fn() + '.xlsx', rep.sheets.map(s => { let n = s.name.slice(0, 28); if (used[n]) n = n.slice(0, 25) + ' ' + (++used[n]); else used[n] = 1; return Object.assign({}, s, { name: n, aoa: dau.concat(s.aoa) }); })); UI.toast('Đã xuất ' + rep.sheets.length + ' bảng ra Excel.', 'ok'); }
+        else if (k === 'doc') A.vbWord(rep.title, rep.html, U.norm(rep.title).replace(/[^a-z0-9]+/g, '-').slice(0, 90), BC_CSS);
         else { try { await navigator.clipboard.writeText(rep.text); UI.toast('Đã sao chép nội dung báo cáo.', 'ok'); } catch (x) { UI.modal({ title: 'Nội dung báo cáo', body: '<textarea class="inp" rows="18" readonly>' + e(rep.text) + '</textarea>', buttons: [{ label: 'Đóng', on: m => m.close() }] }); } }
       });
+      // Nơi nhận theo cơ quan ban hành (nhớ trên máy); chức danh, người ký lấy từ Thiết lập › Danh mục, mẫu văn bản
+      $('[data-nn]', root).onclick = () => {
+        const bh = St.bh || 'phong', cu = (S.cfg.bcNoiNhan || {})[bh] || A.BC_NOI_NHAN[bh], c = A.vbCfg(), k = bh === 'so' ? c.ky.congvan : c.ky.totrinh;
+        UI.modal({ title: 'Nơi nhận, người ký — ' + (bh === 'so' ? 'Sở ban hành' : 'Phòng ban hành'), size: 'sm',
+          body: '<div class="fld"><label for="bc_nn">Nơi nhận (mỗi dòng một nơi, dòng cuối thường là "Lưu: …")</label><textarea class="inp" id="bc_nn" rows="6">' + e(cu.join('\n')) + '</textarea></div>' +
+            '<p class="small soft mt">Người ký hiện tại: <b>' + e([k.qh, k.cv].filter(Boolean).join(' / ') || '(chưa đặt)') + '</b>' + (k.ten ? ' — ' + e(k.ten) : '') + '. Sửa chức danh, họ tên người ký tại Thiết lập › Danh mục, mẫu văn bản › Văn bản sinh từ dữ liệu (mục "' + (bh === 'so' ? 'Người ký công văn' : 'Người ký tờ trình (Phòng)') + '").</p>',
+          buttons: [{ label: 'Về mặc định', cls: 'ghost', on: async a => { const o = Object.assign({}, S.cfg.bcNoiNhan || {}); delete o[bh]; await S.setCfg({ bcNoiNhan: o }); a.close(true); draw(); } }, 'sp', { label: 'Hủy', on: a => a.close() },
+            { label: 'Lưu', cls: 'primary', icon: 'check', on: async a => { const l = a.body.querySelector('#bc_nn').value.split('\n').map(x => x.trim().replace(/^[-–•]\s*/, '').replace(/[;.]$/, '')).filter(Boolean); if (!l.length) { UI.toast('Nhập ít nhất một nơi nhận.', 'bad'); return; } await S.setCfg({ bcNoiNhan: Object.assign({}, S.cfg.bcNoiNhan || {}, { [bh]: l }) }); a.close(true); draw(); } }] });
+      };
     }
   };
 

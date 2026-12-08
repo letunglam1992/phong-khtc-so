@@ -76,6 +76,11 @@
     });
     return m;
   };
+  // Dùng chung cho trang Báo cáo, thống kê: khung thể thức, CSS (gắn phạm vi cho bản xem trên trang), in, tải Word
+  A.vbKhung = khung;
+  A.vbCssScoped = (sc, them) => (CSS + (them || '')).replace(/(^|\})([^{}]+)\{/g, (m0, a, sel) => a + sel.split(',').map(s => s.trim() === 'body' ? sc : sc + ' ' + s.trim()).join(',') + '{');
+  A.vbIn = (ten, html, them) => { const w = window.open('', '_blank'); if (!w) { UI.toast('Trình duyệt chặn cửa sổ in. Cho phép cửa sổ bật lên rồi bấm lại.', 'bad'); return; } w.document.write('<html><head><meta charset="utf-8"><title>' + e(ten) + '</title><style>@page{size:A4;margin:20mm 20mm 20mm 30mm}' + CSS + (them || '') + '</style></head><body>' + html + '</body></html>'); w.document.close(); w.focus(); setTimeout(() => w.print(), 200); };
+  A.vbWord = (ten, html, tenTep, them) => { UI.download(new Blob(['﻿<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>' + e(ten) + '</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]--><style>@page Section1{size:21cm 29.7cm;margin:2cm 2cm 2cm 3cm}div.Section1{page:Section1}' + CSS + (them || '') + '</style></head><body><div class="Section1">' + html + '</div></body></html>'], { type: 'application/msword' }), (tenTep || 'van-ban') + '-' + UI.stamp() + '.doc'); UI.toast('Đã tải tệp Word.', 'ok'); };
   const P = t => '<p>' + t + '</p>';
   const canCu = s => s.split('\n').map(x => x.trim()).filter(Boolean).map(x => '<p><i>Căn cứ ' + e(x.replace(/^căn cứ\s*/i, '').replace(/[;.]$/, '')) + ';</i></p>').join('');
 
