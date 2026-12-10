@@ -276,6 +276,48 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
 
 **Lưới thẻ chỉ số**: các thẻ số liệu tự chia đều theo độ rộng màn hình, không còn thẻ nằm lẻ một dòng.
 
+## 4l. Báo cáo theo thể thức, báo cáo bằng AI, xử lý hợp đồng quá hạn, dùng trên điện thoại (giữa tháng 12/2026)
+
+**Báo cáo, thống kê — trình bày theo Nghị định 30/2020/NĐ-CP**
+- Mọi loại báo cáo dựng sẵn khung văn bản: tên cơ quan, số ký hiệu, địa danh ngày tháng, tên loại BÁO CÁO và trích yếu, câu mở đầu nêu kỳ báo cáo và phạm vi, câu kết, nơi nhận, chức danh người ký. Mục lớn đánh số La Mã, mục nhỏ đánh số tự động; bảng có cột TT, dòng cộng; có số tiền lớn thì ghi *Đơn vị tính: đồng*; bảng trống ghi *Không phát sinh*.
+- Chọn **Cơ quan ban hành**:
+  - *Phòng (báo cáo Lãnh đạo Sở)*: ký hiệu **BC-KHTC**, nơi nhận mặc định *Lãnh đạo Sở (để báo cáo); Lưu: KHTC*, người ký theo mẫu tờ trình (Trưởng phòng).
+  - *Sở*: ký hiệu BC-SNNMT, người ký theo mẫu công văn.
+- Nút **Nơi nhận, người ký** sửa nơi nhận và người ký riêng cho từng cơ quan ban hành; phần mềm nhớ cho lần sau.
+- Mỗi loại báo cáo chỉ hiện bộ lọc liên quan. **In / Lưu PDF**, **Xuất Word** (khổ A4, Times New Roman 14) và **Xuất Excel** (có dòng tiêu đề, phạm vi, ngày số liệu). Báo cáo không có bảng số liệu thì chỉ xuất Word.
+- Số và ngày văn bản để trống theo đúng quy định cấp số sau khi ký (Điều 15 NĐ 30/2020).
+
+**Báo cáo theo yêu cầu, soạn bằng AI** (Loại báo cáo → *Báo cáo theo yêu cầu, soạn bằng AI*)
+1. Ghi nội dung, yêu cầu báo cáo (ví dụ: "Báo cáo tình hình giải ngân quý IV, nguyên nhân chậm và đề xuất giải pháp").
+2. Tích các nguồn số liệu gửi cho AI (giải ngân, nhiệm vụ, dự án, đấu thầu, tài sản…); số liệu lấy theo kỳ và bộ lọc đang chọn.
+3. Bấm **Soạn bằng AI** (thường 20–60 giây). AI đặt trích yếu và soạn các mục; phần mềm tự ghép vào khung thể thức.
+4. Mục **Sửa nội dung AI đã soạn**: sửa trích yếu, nội dung, rồi *Cập nhật bản xem*; in hoặc xuất Word như báo cáo khác.
+- AI được yêu cầu chỉ dùng số liệu gửi kèm, chỗ thiếu ghi *[cần bổ sung]*. Vẫn phải rà soát số liệu, nhận định, căn cứ trước khi trình ký. Mỗi lần soạn tính một lượt trong hạn mức AI hằng ngày.
+
+**Trợ lý AI → báo cáo**: dưới mỗi câu trả lời của hộp chat có nút **Soạn thành báo cáo**. Bấm vào, phần mềm chuyển sang trang Báo cáo, thống kê, loại *Báo cáo theo yêu cầu*, lấy câu hỏi làm trích yếu và câu trả lời làm nội dung (bỏ các dấu dẫn nguồn [n]) để sửa, in, xuất Word.
+
+**Xử lý hợp đồng quá hạn, sắp hết hạn**
+- Ở Bảng điều hành (*Những vấn đề cần quan tâm*, *Đấu thầu, hợp đồng cần xử lý*) và Trợ lý điều hành, dòng cảnh báo hợp đồng quá hoặc sắp hết thời hạn có nút **Xử lý**; trong hộp chi tiết hợp đồng có nút **Xử lý thời hạn**. Ba cách xử lý:
+  1. **Soạn công văn đôn đốc nhà thầu**: công văn của Sở (V/v đôn đốc thực hiện Hợp đồng số …), nêu thời hạn, số ngày quá hạn, giá trị đã nghiệm thu, thanh toán; yêu cầu báo cáo nguyên nhân, cam kết thời gian hoàn thành. Tải Word để sửa. Cũng có trong *Soạn văn bản* của hợp đồng.
+  2. **Ghi nhận gia hạn**: nhập số phụ lục, ngày ký, ngày gia hạn đến (phải sau thời hạn hiện tại). Phần mềm thêm phụ lục vào hợp đồng, cảnh báo tính theo thời hạn mới.
+  3. **Đã nghiệm thu, chuyển sang chờ thanh lý**: hết cảnh báo quá hạn, chuyển sang theo dõi thanh lý và phần thanh toán còn lại. Nên ghi lần nghiệm thu trước.
+
+**Báo cáo tuần gửi Lãnh đạo Sở qua email** (Thiết lập → *Máy chủ, tài khoản, email* → thẻ nhắc việc qua email)
+- Tích **Đính kèm báo cáo tuần (tệp Word) trong thư tổng hợp toàn Phòng**, bấm *Lưu cấu hình*. Sáng thứ Hai, thư gửi tới địa chỉ nhận bản tổng hợp kèm tệp Word: Báo cáo của Phòng, ký hiệu BC-KHTC, kỳ báo cáo là tuần trước (thứ Hai đến Chủ nhật), gồm: I. Tình hình giải ngân dự toán (tỷ lệ, mục tiêu tuần, nội dung chậm, dự báo đến 31/01); II. Hợp đồng, bảo lãnh cần xử lý; III. Đấu thầu, lựa chọn nhà thầu; IV. Đề xuất, kiến nghị (chỉ nêu khi có số liệu tương ứng).
+- Người ký và nơi nhận lấy theo Thiết lập văn bản (mẫu tờ trình) và nơi nhận báo cáo của Phòng. Thư gửi riêng cán bộ không kèm báo cáo.
+- Nút **Xem báo cáo tuần** xem trước và tải Word ngay từ dữ liệu trên máy. Thư thật dùng dữ liệu đã đồng bộ lên máy chủ.
+- Cần dán lại `gas/Code.gs` bản mới vào Apps Script và triển khai phiên bản mới.
+
+**Trang Thiết lập, sao lưu gọn theo nhóm**: các thẻ xếp vào 4 nhóm (*Đơn vị, cảnh báo*; *Sao lưu, khôi phục*; *Máy chủ, tài khoản, email*; *Danh mục, mẫu văn bản*), mặc định thu gọn, bấm tên nhóm mới mở; phần mềm nhớ nhóm đang mở trong phiên làm việc.
+
+**Thanh thẻ (tab) không phải kéo ngang**: khi không đủ chỗ, chữ trên thẻ tự nhỏ lại; vẫn không đủ thì thẻ xuống hàng để thấy hết.
+
+**Dùng trên điện thoại**
+- Thanh đầu trang gọn một hàng: menu, quay lại, năm, tìm kiếm, thêm nhanh, giao diện sáng/tối (sao lưu nhanh và giới thiệu vẫn có ở Thiết lập và chân menu bên).
+- Kéo xuống quá đầu trang thì góc dưới bên trái hiện **nút menu nổi** để mở menu bên.
+- **Trợ lý AI** mở toàn màn hình; không tự bật bàn phím; ô nhập chữ cỡ 16 để iPhone không tự phóng to trang.
+- Hộp chi tiết, biểu mẫu: các nút ở chân hộp xếp một hàng, vuốt ngang để thấy hết; nút chính (*Sửa*, *Lưu*) đứng đầu, *Xóa* ở cuối. Thông báo nổi hiện phía trên các nút nổi.
+
 ## 5. Sao lưu, khôi phục
 
 - Dữ liệu nằm trong IndexedDB của **trình duyệt trên máy đang dùng**. Xóa dữ liệu duyệt web, dùng cửa sổ ẩn danh, đổi trình duyệt hoặc đổi máy sẽ không thấy dữ liệu.
