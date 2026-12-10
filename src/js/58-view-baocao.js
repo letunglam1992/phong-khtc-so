@@ -281,6 +281,7 @@
     title: 'Báo cáo, thống kê', sub: 'Tổng hợp tự động từ dữ liệu đã nhập — xem trước, in, lưu PDF, xuất Excel và Word',
     render(root) {
       const t = U.today(), St = A.vs.bc || (A.vs.bc = { type: 'ky', kind: 'thang', n: +t.slice(5, 7), y: A.year() || +t.slice(0, 4), from: t.slice(0, 8) + '01', to: t, nhom: '', dv: '', duan: '', cb: '', secs: ['nhiemvu', 'duan', 'giaingan'] });
+      if (A.vs.bcTuChat) { St.type = 'ai'; St.ai = Object.assign({ nguon: (St.ai && St.ai.nguon) || ['gnns', 'nhiemvu'] }, A.vs.bcTuChat); delete A.vs.bcTuChat; }
       if (!St.bh) St.bh = 'phong'; const loc = LOC[St.type] || [];
       const NG_AI = TYPES.filter(x => !['ky', 'dotxuat', 'ai'].includes(x[0])), aiS = St.ai || (St.ai = { yc: '', nguon: ['gnns', 'nhiemvu'] });
       const aiKhung = () => '<div class="fld mt"><label for="bc_ai_yc">Nội dung, yêu cầu báo cáo</label><textarea class="inp" id="bc_ai_yc" rows="3" placeholder="Ví dụ: Báo cáo Giám đốc Sở tình hình giải ngân dự toán năm 2026 của các đơn vị; nêu đơn vị chậm, nguyên nhân và đề xuất giải pháp để giải ngân hết trước 31/01/2027">' + e(aiS.yc || '') + '</textarea></div>' +

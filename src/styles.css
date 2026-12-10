@@ -553,3 +553,4 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 /* Dòng cảnh báo hợp đồng có nút Xử lý */
 .issue-w{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px solid var(--border)}.issue-w:first-child{border-top:0}.issue-w>.issue{border-top:0}.issue-xl{white-space:nowrap}
 @media (max-width:600px){.issue-w{grid-template-columns:minmax(0,1fr)}.issue-w>.issue-xl{justify-self:start;margin:0 0 10px 24px}}
+.cb-bc{margin-top:8px}

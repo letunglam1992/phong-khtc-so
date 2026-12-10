@@ -65,19 +65,19 @@ Quy tắc bắt buộc:
     });
     if (ul) out.push('</ul>'); return out.join('');
   };
-  function tin(t) {
+  function tin(t, i) {
     if (t.vai === 'nguoi') return '<div class="cb-row me"><div class="cb-bub">' + e(t.noiDung).replace(/\n/g, '<br>') + '</div></div>';
     const nguon = t.nguon || [];
     return '<div class="cb-row ai"><span class="cb-av" aria-hidden="true">' + ic('spark', 16) + '</span><div class="cb-bub' + (t.loi ? ' err' : '') + '">' + (t.traLoi ? md(t.traLoi, nguon) : '<p>' + e(t.thongBao || '') + '</p>') +
       (nguon.length ? '<details class="cb-src"><summary>Đoạn dữ liệu đã dùng (' + nguon.length + ')</summary><ol>' + nguon.map(x => '<li><a href="#" data-lk="' + e(x.lk) + '">' + e(U.trunc(x.tieuDe, 100)) + '</a></li>').join('') + '</ol></details>' : '') +
-      (t.traLoi ? '<div class="cb-tag">AI Cloudflare' + (t.mh ? ' · ' + e(t.mh) : '') + ' — đối chiếu số liệu trước khi sử dụng</div>' : '') + '</div></div>';
+      (t.traLoi ? '<div class="cb-tag">AI Cloudflare' + (t.mh ? ' · ' + e(t.mh) : '') + ' — đối chiếu số liệu trước khi sử dụng</div><button type="button" class="btn sm cb-bc" data-bcai="' + i + '" title="Đưa câu trả lời vào khung báo cáo theo thể thức, sửa rồi in hoặc xuất Word">' + ic('doc', 14) + 'Soạn thành báo cáo</button>' : '') + '</div></div>';
   }
   function ve() {
     if (!than) return;
     const chao = '<div class="cb-row ai"><span class="cb-av" aria-hidden="true">' + ic('spark', 16) + '</span><div class="cb-bub"><p>Xin chào! Tôi trả lời câu hỏi về <b>giải ngân, dự toán, đấu thầu, hợp đồng, vốn đầu tư, tài sản</b> dựa trên số liệu đang có trong phần mềm, có dẫn nguồn [n].</p><p class="small muted">Câu hỏi và các đoạn số liệu liên quan được gửi tới Worker AI Cloudflare của Phòng để soạn câu trả lời.</p></div></div>';
     const goiY = ds.length ? '' : '<div class="cb-sug">' + GOI_Y.map(g => '<button type="button" data-gy="' + e(g) + '">' + e(g) + '</button>').join('') + '</div>';
     const go = dangHoi ? '<div class="cb-row ai"><span class="cb-av" aria-hidden="true">' + ic('spark', 16) + '</span><div class="cb-bub cb-typing" aria-label="Đang soạn câu trả lời"><i></i><i></i><i></i></div></div>' : '';
-    than.innerHTML = chao + ds.map(tin).join('') + go + goiY;
+    than.innerHTML = chao + ds.map((t, i) => tin(t, i)).join('') + go + goiY;
     const hm = A.AI.hanMuc(), hmEl = $('[data-hm]', khung);
     hmEl.textContent = !A.AI.coSan() ? 'Chưa cấu hình AI' : hm.het ? 'Hạn mức AI hôm nay đã hết' : 'Còn ' + hm.conLai + '/' + hm.toiDa + ' lượt hỏi hôm nay';
     than.scrollTop = than.scrollHeight;
@@ -121,6 +121,15 @@ Quy tắc bắt buộc:
       o.addEventListener('keydown', x => { if (x.key === 'Enter' && !x.shiftKey) { x.preventDefault(); $('form', khung).requestSubmit(); } });
       khung.addEventListener('keydown', x => { if (x.key === 'Escape') { mo(false); nut.focus(); } });
       UI.on(khung, 'click', '[data-gy]', b => hoi(b.dataset.gy));
+      // Câu trả lời → báo cáo "theo yêu cầu" trên trang Báo cáo, thống kê (khung thể thức, nơi nhận, người ký, xuất Word)
+      UI.on(khung, 'click', '[data-bcai]', b => {
+        const i = +b.dataset.bcai, t = ds[i]; if (!t || !t.traLoi) return;
+        const q = (ds.slice(0, i).reverse().find(x => x.vai === 'nguoi') || {}).noiDung || '';
+        const ty = q.replace(/[?？.!]+\s*$/, '').trim().replace(/^./, c => c.toUpperCase());
+        A.vs.bcTuChat = { yc: q, trichYeu: U.trunc(ty, 160), noiDung: t.traLoi.replace(/\s*\[\d{1,2}\]/g, '').trim(), luc: U.nowStamp(), moHinh: t.mh || '' };
+        if (window.innerWidth < 760) mo(false);
+        A.go('baocao'); UI.toast('Đã đưa câu trả lời vào báo cáo. Rà soát số liệu, sửa nội dung trước khi trình ký.', 'ok');
+      });
       UI.on(khung, 'click', '[data-lk]', (b, x) => { x.preventDefault(); moLk(b.dataset.lk); if (window.innerWidth < 760) mo(false); });
     }
   };
