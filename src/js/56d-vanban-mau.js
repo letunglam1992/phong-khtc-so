@@ -233,7 +233,24 @@
       }
     });
   };
+  // Công văn đôn đốc nhà thầu thực hiện hợp đồng đã quá (hoặc sắp hết) thời hạn
+  function cvDonDocHD(h) {
+    const c = A.vbCfg(), x = L.hd(h), nt = h.nhaThau || '[Nhà thầu]', today = U.today(), qua = x.han ? -U.diffDays(x.han, today) : 0;
+    const pl = (h.phuLuc || []).filter(p => U.isISO(p.giaHanDen));
+    return khung({
+      trichYeu: 'đôn đốc thực hiện Hợp đồng số ' + (h.so || '…'), kinhGui: [nt],
+      than: P(e(soTen()) + ' và ' + e(nt) + ' đã ký Hợp đồng số ' + e(h.so || '…') + (h.ngayKy ? ' ngày ' + U.fmtDate(h.ngayKy) : '') + ' về việc ' + e(h.ten || '…') + (x.giaTriHL ? ', giá trị hợp đồng ' + fm(x.giaTriHL) + ' đồng' : '') + '. Theo hợp đồng' + (pl.length ? ' và Phụ lục số ' + pl.map(p => e(p.so)).join(', ') : '') + ', thời hạn hoàn thành là ngày ' + (x.han ? U.fmtDate(x.han) : '…') + '.') +
+        P('Đến ngày ' + U.fmtDate(today) + ', ' + (qua > 0 ? 'hợp đồng đã quá thời hạn thực hiện ' + qua + ' ngày' : 'thời hạn thực hiện hợp đồng còn ' + (-qua) + ' ngày') + '; giá trị đã nghiệm thu ' + fm(x.nghiemThu) + ' đồng, đã thanh toán ' + fm(x.thanhToan) + ' đồng (' + U.fmtPct(x.tyLeTT) + ' giá trị hợp đồng)' + (h.tienDoKL ? '; khối lượng thực hiện khoảng ' + U.fmtPct(h.tienDoKL, 0) : '') + '.') +
+        P('Để bảo đảm tiến độ và hiệu quả sử dụng kinh phí, ' + e(soTen()) + ' đề nghị ' + e(nt) + ':') +
+        P('1. Báo cáo bằng văn bản khối lượng đã thực hiện, khối lượng còn lại, nguyên nhân chậm tiến độ và cam kết thời gian hoàn thành, gửi về Sở (qua ' + e(A.cfg('tenDonVi')) + ') trước ngày …/…/' + nam() + '.') +
+        P('2. Bố trí đủ nhân lực, thiết bị, tập trung hoàn thành khối lượng còn lại; hoàn thiện hồ sơ nghiệm thu, thanh toán theo quy định của hợp đồng.') +
+        P('3. Trường hợp cần điều chỉnh thời gian thực hiện hợp đồng, có văn bản đề nghị nêu rõ lý do, căn cứ để Sở xem xét theo các điều khoản của hợp đồng đã ký. Việc chậm tiến độ không có lý do chính đáng sẽ được xử lý theo điều khoản về vi phạm hợp đồng.') +
+        P(e(soTen()) + ' đề nghị ' + e(nt) + ' khẩn trương thực hiện./.'),
+      noiNhan: ['Như trên', 'Lãnh đạo Sở', 'Lưu: VT, ' + c.khPhong], ky: c.ky.congvan
+    });
+  }
   A.vbHopDong = (h, loai) => {
+    if (loai === 'dd') { A.vbXem('Công văn đôn đốc thực hiện hợp đồng', cvDonDocHD(h), 'cv-don-doc-hd-' + U.norm(h.so || 'hd').replace(/[^a-z0-9]+/g, '-')); return; }
     if (loai === 'tl') { A.vbXem('Biên bản thanh lý hợp đồng', bbThanhLy(h), 'bb-thanh-ly-' + U.norm(h.so || 'hd').replace(/[^a-z0-9]+/g, '-')); return; }
     const nt = h.nghiemThu || [];
     if (nt.length <= 1) { A.vbXem('Biên bản nghiệm thu', bbNghiemThu(h, 0), 'bb-nghiem-thu'); return; }

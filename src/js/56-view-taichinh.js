@@ -710,6 +710,42 @@
     head: g => { const x = L.gt(g), hd = S.all('hopdong').filter(h => h.goiThauId === g.id); return '<div class="gap mb">' + UI.chip(x.st, x.label) + (x.note ? '<span class="chip plain ' + (x.over ? 'quahan' : 'saphan') + '">' + e(x.note) + '</span>' : '') + (x.chuaHD ? '<span class="chip plain saphan">Đã có kết quả, chưa nhập hợp đồng</span>' : '') + (U.num(g.giaTrung) && U.num(g.giaGoiThau) ? '<span class="tag">Chênh lệch so với giá gói thầu: ' + U.fmtMoney(U.num(g.giaGoiThau) - U.num(g.giaTrung)) + ' đồng (' + U.fmtPct(U.pct(U.num(g.giaGoiThau) - U.num(g.giaTrung), U.num(g.giaGoiThau))) + ')</span>' : '') + '</div>' + A.gtStepper(g) + A.nsLKHtml(g.nsId) + (hd.length ? '<div class="note mb">Hợp đồng: ' + hd.map(h => '<a href="#" data-open="hopdong:' + h.id + '">' + e(h.so) + '</a>').join(', ') + '</div>' : ''); },
     actions: [{ label: 'Soạn văn bản', icon: 'doc', on: g => { const m = UI.modal({ title: 'Soạn văn bản từ gói thầu', size: 'sm', footer: false, body: '<button class="cmd-i" data-vb="tt">' + ic('doc', 17) + '<span class="ct">Tờ trình phê duyệt kế hoạch lựa chọn nhà thầu</span></button><button class="cmd-i" data-vb="qd">' + ic('doc', 17) + '<span class="ct">Quyết định phê duyệt kế hoạch lựa chọn nhà thầu</span></button>' }); UI.on(m.body, 'click', '[data-vb]', b => { m.close(true); A.vbGoiThau(g, b.dataset.vb); }); } }, { label: 'Liên kết nguồn kinh phí', icon: 'link', on: (g, a, reopen) => A.lkNguon('goithau', g, reopen) }, { label: 'Quét hợp đồng, biên bản', icon: 'spark', on: (g, a) => { a.close(true); A.VBD.quetHD({ goiThauId: g.id }, () => A.open('goithau', g.id)); } }, { label: 'Tạo hợp đồng', icon: 'plus', on: (g, a) => { a.close(true); UI.form({ coll: 'hopdong', rec: { goiThauId: g.id, duAnId: g.duAnId, nsId: g.nsId || '', nhaThau: g.nhaThau, giaTri: g.giaTrung || '', ten: g.ten, canBoId: g.canBoId, loaiHD: g.loaiHD || '', thoiGianTH: g.tgThucHienHD || '' }, onSaved: async h => { if (g.trangThai !== 'dakyhd') await S.save('goithau', { id: g.id, trangThai: 'dakyhd' }); A.open('hopdong', h.id); } }); } }]
   });
+  /* Xử lý hợp đồng quá (sắp hết) thời hạn: soạn công văn đôn đốc nhà thầu, ghi gia hạn bằng phụ lục, chuyển "đã nghiệm thu, chờ thanh lý" */
+  A.hdXuLy = (id, xong) => {
+    const h = typeof id === 'string' ? S.get('hopdong', id) : id; if (!h) return;
+    const x = L.hd(h), sau = () => { if (xong) xong(); else A.render(); };
+    const m = UI.modal({
+      title: 'Xử lý thời hạn hợp đồng', sub: (h.so || '') + (h.ten ? ' — ' + U.trunc(h.ten, 90) : ''), size: 'sm', footer: false,
+      body: (x.note ? '<div class="note ' + (x.over ? 'bad' : '') + ' mb">' + e(x.note) + (x.han ? ' (hạn ' + U.fmtDate(x.han) + ')' : '') + '</div>' : '') +
+        '<button class="cmd-i" data-xl="dd">' + ic('doc', 17) + '<span class="ct">Soạn công văn đôn đốc nhà thầu<span class="small muted" style="display:block;white-space:normal">Gửi ' + e(h.nhaThau || 'nhà thầu') + ', yêu cầu báo cáo nguyên nhân, cam kết thời gian hoàn thành</span></span></button>' +
+        '<button class="cmd-i" data-xl="gh">' + ic('calendar', 17) + '<span class="ct">Ghi nhận gia hạn (phụ lục hợp đồng)<span class="small muted" style="display:block;white-space:normal">Thời hạn mới được dùng để tính cảnh báo</span></span></button>' +
+        (h.trangThai === 'nghiemthu' ? '' : '<button class="cmd-i" data-xl="nt">' + ic('check', 17) + '<span class="ct">Đã nghiệm thu, chuyển sang chờ thanh lý<span class="small muted" style="display:block;white-space:normal">Hết cảnh báo quá hạn; theo dõi việc thanh lý, thanh toán còn lại</span></span></button>')
+    });
+    UI.on(m.body, 'click', '[data-xl]', async b => {
+      const k = b.dataset.xl;
+      if (k === 'dd') { m.close(true); A.vbHopDong(h, 'dd'); return; }
+      if (k === 'nt') {
+        if (!await UI.confirm({ title: 'Chuyển sang chờ thanh lý', msg: 'Chuyển hợp đồng ' + (h.so || '') + ' sang trạng thái "Đã nghiệm thu, chưa thanh lý"?' + (!(h.nghiemThu || []).length ? '\n\nHợp đồng chưa ghi lần nghiệm thu nào; nên ghi nghiệm thu để theo dõi thanh toán.' : ''), ok: 'Chuyển' })) return;
+        try { await S.save('hopdong', { id: h.id, trangThai: 'nghiemthu' }, { note: 'Chuyển chờ thanh lý' }); m.close(true); UI.toast('Đã chuyển sang chờ thanh lý.', 'ok'); sau(); } catch (er) { UI.fail(er); }
+        return;
+      }
+      m.close(true);
+      const g = UI.modal({
+        title: 'Ghi nhận gia hạn hợp đồng', sub: (h.so || '') + ' · thời hạn hiện tại ' + (x.han ? U.fmtDate(x.han) : 'chưa có'), size: 'sm',
+        body: '<div class="fld"><label for="gh_so">Số phụ lục</label><input class="inp" id="gh_so" value="' + e('PL' + String((h.phuLuc || []).length + 1).padStart(2, '0')) + '"></div>' +
+          '<div class="fld"><label for="gh_ng">Ngày ký phụ lục</label><input class="inp" type="date" id="gh_ng" value="' + U.today() + '"></div>' +
+          '<div class="fld"><label for="gh_den">Gia hạn đến ngày</label><input class="inp" type="date" id="gh_den"></div>' +
+          '<div class="fld"><label for="gh_nd">Nội dung, lý do</label><input class="inp" id="gh_nd" value="Gia hạn thời gian thực hiện hợp đồng"></div>',
+        buttons: ['sp', { label: 'Hủy', on: a => a.close() }, { label: 'Lưu gia hạn', cls: 'primary', icon: 'check', on: async a => {
+          const v = i => $('#' + i, a.body).value.trim(), den = v('gh_den');
+          if (!v('gh_so')) { UI.toast('Nhập số phụ lục.', 'bad'); return; }
+          if (!U.isISO(den)) { UI.toast('Chọn ngày gia hạn đến.', 'bad'); return; }
+          if (x.han && den <= x.han) { UI.toast('Ngày gia hạn phải sau thời hạn hiện tại (' + U.fmtDate(x.han) + ').', 'bad'); return; }
+          try { await S.save('hopdong', { id: h.id, phuLuc: (h.phuLuc || []).concat([{ so: v('gh_so'), ngay: v('gh_ng'), noiDung: v('gh_nd'), giaHanDen: den }]) }, { note: 'Gia hạn đến ' + U.fmtDate(den) }); a.close(); UI.toast('Đã ghi gia hạn đến ' + U.fmtDate(den) + '.', 'ok'); sau(); } catch (er) { UI.fail(er); }
+        } }]
+      });
+    });
+  };
   A.openers.hopdong = id => UI.detail({
     coll: 'hopdong', id,
     head: h => { const x = L.hd(h), K = (c, l, v, sub) => '<div class="kpi ' + c + ' static"><span class="k-l">' + l + '</span><span class="k-v">' + v + '</span><span class="k-s">' + (sub || '&nbsp;') + '</span></div>';
@@ -721,7 +757,7 @@
         K('ok', 'Đã thanh toán', U.fmtPct(x.tyLeTT), U.fmtShort(x.thanhToan) + ' · còn ' + U.fmtShort(x.conLai)) +
         K(x.over ? 'bad' : x.near ? 'warn' : 'info', 'Thời hạn hợp đồng', x.han ? '<small>' + U.fmtDate(x.han) + '</small>' : '—', h.tienDoKL ? 'Khối lượng thực hiện ' + U.fmtPct(h.tienDoKL, 0) : '') + '</div>' + A.nsLKHtml(L.hdNsId(h)); },
     extraTabs: [{ t: 'Tiến độ thanh toán', html: h => A.hdTTHtml(h), bind: (body, h) => A.hdTTBind(body, h) }],
-    actions: [{ label: 'Soạn văn bản', icon: 'doc', on: h => { const m = UI.modal({ title: 'Soạn văn bản từ hợp đồng', size: 'sm', footer: false, body: '<button class="cmd-i" data-vb="nt">' + ic('doc', 17) + '<span class="ct">Biên bản nghiệm thu</span></button><button class="cmd-i" data-vb="tl">' + ic('doc', 17) + '<span class="ct">Biên bản thanh lý hợp đồng</span></button>' }); UI.on(m.body, 'click', '[data-vb]', b => { m.close(true); A.vbHopDong(h, b.dataset.vb); }); } }, { label: 'Liên kết nguồn kinh phí', icon: 'link', on: (h, a, reopen) => A.lkNguon('hopdong', h, reopen) }, { label: 'Quét phụ lục, biên bản', icon: 'spark', on: (h, a) => { a.close(true); A.VBD.quetHD({ hopDongId: h.id }, () => A.open('hopdong', h.id)); } }, { label: 'Ghi nghiệm thu', icon: 'check', on: (h, a, reopen) => payDialog(h, reopen, 'nt') }, { label: 'Ghi thanh toán', icon: 'coins', on: (h, a, reopen) => payDialog(h, reopen, 'tt') }]
+    actions: [{ label: 'Xử lý thời hạn', icon: 'calendar', on: (h, a, reopen) => { a.close(true); A.hdXuLy(h.id, () => A.open('hopdong', h.id)); } }, { label: 'Soạn văn bản', icon: 'doc', on: h => { const m = UI.modal({ title: 'Soạn văn bản từ hợp đồng', size: 'sm', footer: false, body: '<button class="cmd-i" data-vb="dd">' + ic('doc', 17) + '<span class="ct">Công văn đôn đốc nhà thầu</span></button><button class="cmd-i" data-vb="nt">' + ic('doc', 17) + '<span class="ct">Biên bản nghiệm thu</span></button><button class="cmd-i" data-vb="tl">' + ic('doc', 17) + '<span class="ct">Biên bản thanh lý hợp đồng</span></button>' }); UI.on(m.body, 'click', '[data-vb]', b => { m.close(true); A.vbHopDong(h, b.dataset.vb); }); } }, { label: 'Liên kết nguồn kinh phí', icon: 'link', on: (h, a, reopen) => A.lkNguon('hopdong', h, reopen) }, { label: 'Quét phụ lục, biên bản', icon: 'spark', on: (h, a) => { a.close(true); A.VBD.quetHD({ hopDongId: h.id }, () => A.open('hopdong', h.id)); } }, { label: 'Ghi nghiệm thu', icon: 'check', on: (h, a, reopen) => payDialog(h, reopen, 'nt') }, { label: 'Ghi thanh toán', icon: 'coins', on: (h, a, reopen) => payDialog(h, reopen, 'tt') }]
   });
   /* B1, B2. Tiến độ thanh toán theo đợt, danh mục hồ sơ thanh toán từng đợt */
   A.hdTTHtml = h => {

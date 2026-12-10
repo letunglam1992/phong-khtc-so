@@ -549,3 +549,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .nav-fab{display:none}
 @media (max-width:900px){.nav-fab{position:fixed;left:14px;bottom:14px;z-index:60;width:52px;height:52px;border-radius:50%;border:1px solid var(--border);background:var(--card);color:var(--text);place-items:center;cursor:pointer;box-shadow:var(--sh3)}.app.cuon .nav-fab{display:grid}.app.drawer .nav-fab{display:none}.nav-fab:focus-visible{outline:3px solid var(--accent);outline-offset:3px}}
 @media print{.nav-fab{display:none!important}}
+
+/* Dòng cảnh báo hợp đồng có nút Xử lý */
+.issue-w{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px solid var(--border)}.issue-w:first-child{border-top:0}.issue-w>.issue{border-top:0}.issue-xl{white-space:nowrap}
+@media (max-width:600px){.issue-w{grid-template-columns:minmax(0,1fr)}.issue-w>.issue-xl{justify-self:start;margin:0 0 10px 24px}}

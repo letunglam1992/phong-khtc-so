@@ -7,8 +7,10 @@
   A.views = A.views || {};
   const P = UI.PAL;
 
-  const issueHtml = a => '<button class="issue s' + a.sev + '" data-go="' + e(a.coll + ':' + a.id) + '"><span class="lv" title="Mức ' + (L.MUC_KHAN[a.sev] || '') + '" aria-hidden="true"></span><span><span class="t">' + e(a.title) + '</span><span class="d">' + e(a.detail) + '</span></span><span class="tag">' + e(L.ALERT_LABEL[a.loai] || '') + '</span></button>';
-  const bindGo = root => UI.on(root, 'click', '[data-go]', t => { const v = t.dataset.go, i = v.indexOf(':'), c = v.slice(0, i), id = v.slice(i + 1); if (c === 'route') A.go(id); else if (c === 'link') { if (id) window.open(id, '_blank', 'noopener'); } else A.open(c, id); });
+  const HD_XL = /^(Quá thời hạn hợp đồng|Còn \d+ ngày hết thời hạn hợp đồng)/;
+  const issueHtml = a => a.coll === 'hopdong' && HD_XL.test(a.detail || '') ? '<div class="issue-w">' + issueBtn(a) + '<button class="btn sm issue-xl" data-hdxl="' + e(a.id) + '" title="Soạn công văn đôn đốc, ghi gia hạn hoặc chuyển chờ thanh lý">' + ic('calendar', 14) + 'Xử lý</button></div>' : issueBtn(a);
+  const issueBtn = a => '<button class="issue s' + a.sev + '" data-go="' + e(a.coll + ':' + a.id) + '"><span class="lv" title="Mức ' + (L.MUC_KHAN[a.sev] || '') + '" aria-hidden="true"></span><span><span class="t">' + e(a.title) + '</span><span class="d">' + e(a.detail) + '</span></span><span class="tag">' + e(L.ALERT_LABEL[a.loai] || '') + '</span></button>';
+  const bindGo = root => (UI.on(root, 'click', '[data-hdxl]', t => A.hdXuLy(t.dataset.hdxl)), UI.on(root, 'click', '[data-go]', t => { const v = t.dataset.go, i = v.indexOf(':'), c = v.slice(0, i), id = v.slice(i + 1); if (c === 'route') A.go(id); else if (c === 'link') { if (id) window.open(id, '_blank', 'noopener'); } else A.open(c, id); }));
   A.issueHtml = issueHtml; A.bindGo = bindGo;
 
   const kpi = (cls, label, val, sub, act, hot) => '<button class="kpi ' + cls + (hot ? ' hot' : '') + (act ? '' : ' static') + '"' + (act ? ' data-kpi="' + e(act) + '"' : ' tabindex="-1"') + '><span class="k-l">' + e(label) + '</span><span class="k-v">' + val + '</span><span class="k-s">' + (sub || '&nbsp;') + '</span></button>';
