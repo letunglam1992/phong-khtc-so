@@ -187,6 +187,16 @@ test('nhắc việc thứ Hai: bật trigger, gửi bản tổng hợp và thư 
   assert.match(chung.htmlBody, /Còn 14 ngày/); assert.match(chung.htmlBody, /Thuê phần mềm/);
   const lam = e.mails.find(m => m.to === 'lam@x.vn'); assert.doesNotMatch(lam.htmlBody, /Thuê phần mềm/);
   e.mails.length = 0; const t = e.post({ action: 'remindTest' }); assert.deepEqual(e.mails.map(m => m.to), ['tp@x.vn']); assert.equal(t.ok, true);
+  assert.equal(e.mails[0].attachments, undefined);   // chưa bật báo cáo tuần: không đính kèm
+  // Bật báo cáo tuần: thư tổng hợp kèm tệp Word thể thức NĐ 30; thư cán bộ không kèm
+  e.post({ action: 'remindSet', on: true, baoCaoTuan: true, vb: { tenSo: 'SỞ NÔNG NGHIỆP VÀ MÔI TRƯỜNG', tenPhong: 'Phòng Kế hoạch - Tài chính', khPhong: 'KHTC', diaDanh: 'Sơn La', cv: 'TRƯỞNG PHÒNG' }, bcNoiNhan: ['Lãnh đạo Sở (để báo cáo)', 'Lưu: KHTC'] });
+  assert.equal(e.post({ action: 'remindGet' }).state.baoCaoTuan, true);
+  e.mails.length = 0; e.g.nhacViecThuHai();
+  const bc = e.mails.find(m => m.to === 'tp@x.vn'), att = bc.attachments && bc.attachments[0];
+  assert.ok(att); assert.match(bc.htmlBody, /Kèm theo:/);
+  const w = String(att.getDataAsString ? att.getDataAsString() : att.data);
+  assert.match(w, /\/BC-KHTC/); assert.match(w, /tuần từ ngày 09\/11\/2026 đến ngày 15\/11\/2026/); assert.match(w, /Thuê phần mềm/); assert.match(w, /12\/HĐ/); assert.match(w, /Lãnh đạo Sở \(để báo cáo\)/);
+  assert.equal(e.mails.find(m => m.to === 'lam@x.vn').attachments, undefined);
   e.post({ action: 'remindSet', on: false }); assert.ok(!e.triggers.some(t => t.getHandlerFunction() === 'nhacViecThuHai'));
 });
 test('sao lưu: ngoài 30 bản gần nhất giữ bản cuối mỗi tháng, tối đa 24 tháng', () => {
