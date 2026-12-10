@@ -554,3 +554,20 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
 .issue-w{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px solid var(--border)}.issue-w:first-child{border-top:0}.issue-w>.issue{border-top:0}.issue-xl{white-space:nowrap}
 @media (max-width:600px){.issue-w{grid-template-columns:minmax(0,1fr)}.issue-w>.issue-xl{justify-self:start;margin:0 0 10px 24px}}
 .cb-bc{margin-top:8px}
+
+/* Điện thoại: thanh đầu trang gọn một hàng công cụ, bỏ dòng phụ; thông báo nổi không che nút nổi */
+@media (max-width:600px){
+  .top{padding:10px 12px 12px;gap:8px 6px;align-items:center}
+  .top-nav{padding-top:0;gap:6px}.top-nav #home{display:none}
+  .top-tools{order:2;width:auto;flex:1 1 auto;justify-content:flex-end;gap:6px;flex-wrap:nowrap}
+  .top-title{order:3;flex:1 1 100%}.top-eyebrow,.top-sub{display:none}.top h1{font-size:19px;margin-top:0}
+  .top-tools #backup,.top-tools #about{display:none}
+  .top-tools #quickadd{width:40px;padding:0;justify-content:center}.top-tools #quickadd span{display:none}
+  .top-tools label.tbtn{padding:0 8px}.top-tools label.tbtn>svg{display:none}
+  .toasts{left:12px;right:12px;bottom:80px;max-width:none}
+}
+@media (max-width:600px){
+  .modal-f{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:10px 12px calc(10px + env(safe-area-inset-bottom));scrollbar-width:none}
+  .modal-f::-webkit-scrollbar{display:none}.modal-f>*{flex:none}.modal-f .sp{display:none}.modal-f .btn.primary{order:-1}.modal-f .btn.danger,.modal-f .btn.xoa{order:9}
+  .modal .tabs{flex-wrap:wrap;overflow:visible}
+}

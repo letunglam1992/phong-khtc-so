@@ -342,7 +342,7 @@
     const reopen = () => { m.close(true); UI.detail(o); };
     const m = UI.modal({
       title: sc.title(rec), sub: sc.label + (rec.ma ? ' · ' + rec.ma : '') + ' · cập nhật ' + U.fmtDateTime(rec.updatedAt) + ' bởi ' + (rec.updatedBy || '—'), size: o.size || 'lg', body, noFocus: true,
-      buttons: [{ label: 'Xóa', cls: 'ghost', icon: 'trash', on: async a => { if (await UI.removeRec(o.coll, rec)) a.close(true); } }, 'sp']
+      buttons: [{ label: 'Xóa', cls: 'ghost xoa', icon: 'trash', on: async a => { if (await UI.removeRec(o.coll, rec)) a.close(true); } }, 'sp']
         .concat((o.actions || []).map(x => ({ label: x.label, icon: x.icon, cls: x.cls, on: a => x.on(rec, a, reopen) })))
         .concat([{ label: 'Sửa', cls: 'primary', icon: 'edit', on: a => { a.close(true); UI.form(Object.assign({ coll: o.coll, rec, onSaved: () => UI.detail(o) }, o.formOpts || {})); } }])
     });
