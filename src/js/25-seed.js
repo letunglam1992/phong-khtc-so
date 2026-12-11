@@ -171,8 +171,30 @@
 
   // Mã cố định theo tên: mọi máy nạp lần đầu đều sinh cùng mã → đồng bộ giữa các máy không sinh bản trùng
   const slug = x => A.U.norm(x).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  /* Phân công chủ trì (C) / phối hợp (P) theo Thông báo 444/TB-KHTC ngày 29/11/2026 — dùng cho nút "Áp dụng theo TB 444" ở Bảng phân công.
+     Đầu mục chia theo lĩnh vực: người nêu đầu tiên trong TB chủ trì, người khác phối hợp. Đầu mục TB chưa giao riêng hoặc giao "chuyên viên phụ trách đơn vị" chung: không đặt chủ trì.
+     Mã cán bộ: họ tên đầy đủ (khớp hoTen). */
+  const N444 = { lam: 'Lê Tùng Lâm', nhung: 'Bùi Thị Nhung', kien: 'Trịnh Trung Kiên', thu: 'Kiều Thị Thư', thuong: 'Trần Huyền Thương', tuan: 'Lê Anh Tuấn', bkh: 'Bùi Khắc Hòa', nga: 'Lê Thị Nga', thuc: 'Quàng Văn Thực', hhoa: 'Nguyễn Hữu Hòa', mai: 'Mùa Thị Mái' };
+  const PTDV = ['bkh', 'thuong', 'tuan', 'nga'], LVTC = ['tuan', 'hhoa'];
+  const CT444 = {
+    '1.1a': ['nhung', ['hhoa']], '1.1b': ['hhoa'], '1.1c': ['kien'], '1.2': ['kien'], '1.3': ['nhung'], '1.4a': ['nhung'], '1.4b': ['nhung'], '1.4c': ['nhung'],
+    '1.5': ['nhung', ['thu', 'kien']], '1.6': ['kien', ['thuc', 'tuan', 'lam']], '1.7': ['nhung'], '1.8': ['nhung', ['thu']],
+    '1.9a': ['nhung', ['kien', 'thuc']], '1.9b': ['nhung', ['kien', 'thuc'].concat(PTDV)],
+    '1.11a': ['thuc', LVTC.concat(['thu'])], '1.11b': ['thuc', LVTC], '1.11c': ['thuc', LVTC.concat(['nga'])], '1.12': ['nhung'],
+    '1.13a': ['thuc', LVTC.concat(['thu'])], '1.13b': ['thuc', LVTC],
+    '2.1': ['kien', ['thu']], '2.2': ['kien'], '2.3a': ['thu'], '2.3b': ['thu'], '2.4a': ['thu'], '2.4b': ['thu', ['kien']],
+    '4.1.a1': ['thuong'], '4.1.a2': ['thuong'], '4.1.b1': ['thuong'], '4.1.b2': ['', PTDV], '4.1.b4': ['', PTDV],
+    '4.1.c1': ['thuong'], '4.1.c2': ['thuong'], '4.1.c3': ['thuong', PTDV], '4.1.c4': ['', PTDV], '4.1.d1': ['nga'], '4.1.d2': ['thuong'],
+    '4.2.a': ['', PTDV], '4.2.b': ['mai', ['tuan']], '4.2.c1': ['mai', ['tuan']], '4.2.c2': ['mai', ['tuan'].concat(PTDV)], '4.2.c3': ['mai', ['tuan']], '4.2.d': ['mai', ['tuan']],
+    '5.1': ['nga'], '5.2': ['nga', PTDV], '5.3': ['nga'], '5.4': ['nga'],
+    '6.1a': ['mai', ['tuan']], '6.1b': ['mai', ['tuan']], '6.2a': ['', PTDV.concat(['mai'])],
+    '7.1': ['mai', ['tuan'].concat(PTDV)], '7.2a': ['mai', ['tuan']], '7.2b': ['mai', ['tuan']], '7.2c': ['mai', ['tuan']],
+    '8a': ['bkh', PTDV], '8b': ['bkh'], '9.1': ['hhoa'], '9.2': ['nhung'], '9.3': ['kien'], '9.4': ['lam']
+  };
+  // Cán bộ phụ trách trực tiếp đơn vị dự toán (TB 444: mục 5, 6, 7, 8) — theo tên viết tắt đơn vị
+  const PT444 = { bkh: ['VP Sở', 'VP ĐKĐĐ'], thuong: ['CC PTNT', 'CC TL-TNN', 'CC CNTY-TS'], tuan: ['CC Kiểm lâm', 'CC TT-BVTV'], nga: ['TT KN-CĐS', 'TT Nước-QTMT'] };
   A.Seed = {
-    QD, DM, CB, DV, DA279,
+    QD, DM, CB, DV, DA279, N444, CT444, PT444,
     /* Nạp lần đầu: danh mục chức năng + cán bộ + đơn vị. Không ghi đè nếu đã có dữ liệu. */
     async firstRun() {
       const S = A.Store; if (S.cfg.seeded) return false;

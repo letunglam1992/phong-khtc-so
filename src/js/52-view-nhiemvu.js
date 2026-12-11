@@ -264,7 +264,37 @@
       }
     }]
   });
-  A.openers.donvi = id => UI.detail({ coll: 'donvi', id, size: '' });
+  A.openers.donvi = id => UI.detail({ coll: 'donvi', id, size: '', dlThem: d => [{ sau: 'loai', nhan: 'Cán bộ phụ trách', html: S.all('canbo').filter(c => (c.donViIds || []).includes(d.id)).map(c => '<a href="#" data-open="canbo:' + e(c.id) + '">' + e(c.hoTen) + '</a>').join(', ') || '<span class="muted">Chưa phân công</span>' }] });
+
+  // Áp dụng phân công theo TB 444/TB-KHTC: chủ trì, phối hợp từng đầu mục + cán bộ phụ trách đơn vị dự toán. Xem trước rồi mới ghi.
+  A.apDungTB444 = () => {
+    const Sd = A.Seed, cbs = S.all('canbo'), timCB = k => { const n = U.norm(Sd.N444[k] || ''); return cbs.find(c => U.norm(c.hoTen) === n); };
+    const thieu = Object.keys(Sd.N444).filter(k => !timCB(k)).map(k => Sd.N444[k]), ten = id => (cbs.find(c => c.id === id) || {}).tenGoi || (cbs.find(c => c.id === id) || {}).hoTen || '';
+    const dmDoi = [], cbDoi = [];
+    S.all('danhmuc').forEach(d => {
+      const g = Sd.CT444[d.ma]; if (!g) return;
+      const c = g[0] ? (timCB(g[0]) || {}).id || '' : '', p = (g[1] || []).map(k => (timCB(k) || {}).id).filter(x => x && x !== c);
+      const cu = (d.phoiHopIds || []).slice().sort().join(','), moi = p.slice().sort().join(',');
+      if ((d.chuTriId || '') !== c || cu !== moi) dmDoi.push({ d, c, p, truoc: (d.chuTriId ? 'C ' + ten(d.chuTriId) : '—') + ((d.phoiHopIds || []).length ? '; P ' + d.phoiHopIds.map(ten).join(', ') : ''), sau: (c ? 'C ' + ten(c) : 'chưa đặt chủ trì') + (p.length ? '; P ' + p.map(ten).join(', ') : '') });
+    });
+    const dvs = S.all('donvi'), dvTat = t => dvs.find(x => U.norm(x.tenTat) === U.norm(t)), giao = {};
+    Object.keys(Sd.PT444).forEach(k => Sd.PT444[k].forEach(t => { const dv = dvTat(t); if (dv) giao[dv.id] = k; }));
+    cbs.forEach(c => {
+      const k = Object.keys(Sd.N444).find(x => timCB(x) === c); const cu = c.donViIds || [];
+      const moi = cu.filter(id => !giao[id]).concat(k ? Object.keys(giao).filter(id => giao[id] === k) : []);
+      if (cu.slice().sort().join(',') !== moi.slice().sort().join(',')) cbDoi.push({ c, moi, sau: moi.map(id => (dvs.find(x => x.id === id) || {}).tenTat || '').join(', ') || '—', truoc: cu.map(id => (dvs.find(x => x.id === id) || {}).tenTat || '').join(', ') || '—' });
+    });
+    const khongDat = Object.keys(Sd.CT444).filter(m => !Sd.CT444[m][0]).join(', ');
+    const body = (thieu.length ? '<div class="note bad small mb">Không tìm thấy cán bộ: ' + e(thieu.join(', ')) + ' (kiểm tra họ tên ở Danh sách cán bộ). Các đầu mục của người này sẽ để trống.</div>' : '') +
+      '<p class="small muted" style="margin-top:0">Theo Thông báo 444/TB-KHTC ngày 29/11/2026. Đầu mục chia theo lĩnh vực: người nêu đầu tiên chủ trì, người khác phối hợp. Không đặt chủ trì (chỉ phối hợp) với: ' + e(khongDat) + ' (giao chung chuyên viên phụ trách đơn vị). Đầu mục TB chưa giao riêng (1.10a, 1.10b, 4.1.b3, 3, 6.2b, 10a, 10b) giữ nguyên.</p>' +
+      '<h4>Đầu mục chức năng (' + dmDoi.length + ' thay đổi)</h4>' + (dmDoi.length ? '<div class="tbl-wrap" style="max-height:40vh;overflow:auto"><table class="tbl"><thead><tr><th>Mã</th><th>Hiện tại</th><th>Theo TB 444</th></tr></thead><tbody>' + dmDoi.map(x => '<tr><td class="nowrap"><b>' + e(x.d.ma) + '</b></td><td class="small">' + e(x.truoc) + '</td><td class="small">' + e(x.sau) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="small muted">Đã khớp, không có thay đổi.</p>') +
+      '<h4 class="mt">Cán bộ phụ trách đơn vị dự toán (' + cbDoi.length + ' thay đổi)</h4>' + (cbDoi.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cán bộ</th><th>Hiện tại</th><th>Theo TB 444</th></tr></thead><tbody>' + cbDoi.map(x => '<tr><td>' + e(x.c.hoTen) + '</td><td class="small">' + e(x.truoc) + '</td><td class="small">' + e(x.sau) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="small muted">Đã khớp, không có thay đổi.</p>');
+    UI.modal({ title: 'Áp dụng phân công theo TB 444/TB-KHTC', size: 'lg', body, buttons: [{ label: 'Hủy', on: a => a.close() }, 'sp', { label: 'Áp dụng', cls: 'primary', icon: 'check', on: async a => {
+      const items = dmDoi.map(x => ({ c: 'danhmuc', rec: { id: x.d.id, chuTriId: x.c, phoiHopIds: x.p } })).concat(cbDoi.map(x => ({ c: 'canbo', rec: { id: x.c.id, donViIds: x.moi } })));
+      if (!items.length) { a.close(); return UI.toast('Phân công đã khớp với TB 444.', 'ok'); }
+      try { await S.saveMany(items); a.close(); UI.toast('Đã cập nhật ' + dmDoi.length + ' đầu mục, ' + cbDoi.length + ' cán bộ phụ trách đơn vị.', 'ok'); A.render(); } catch (er) { UI.fail(er); }
+    } }] });
+  };
   A.views.canbo = {
     title: 'Cán bộ và phân công công việc', sub: 'Khối lượng, tiến độ theo từng cán bộ và bảng phân công chức năng, nhiệm vụ',
     render(root, p) {
@@ -286,7 +316,7 @@
       } else if (T.t === 'pc') {
         const cbs = S.all('canbo').filter(c => c.trangThai !== 'nghi');
         const dms = S.all('danhmuc').slice().sort((a, b) => (U.num(a.nhom === '0' ? 99 : a.nhom) - U.num(b.nhom === '0' ? 99 : b.nhom)) || (U.num(a.thuTu) - U.num(b.thuTu)));
-        pane.innerHTML = '<div class="note mb">Ma trận phân công: mỗi hàng là một đầu mục chức năng, mỗi cột là một cán bộ. Chọn <b>C</b> (chủ trì — mỗi đầu mục một người) hoặc <b>P</b> (phối hợp). Thay đổi được lưu ngay và ghi lịch sử. Dùng nút Xuất Excel để in bảng phân công.</div><div class="toolbar"><span class="sp"></span><button class="btn" data-xpc>' + ic('download', 16) + 'Xuất bảng phân công</button></div>' +
+        pane.innerHTML = '<div class="note mb">Ma trận phân công: mỗi hàng là một đầu mục chức năng, mỗi cột là một cán bộ. Chọn <b>C</b> (chủ trì — mỗi đầu mục một người) hoặc <b>P</b> (phối hợp). Thay đổi được lưu ngay và ghi lịch sử. Dùng nút Xuất Excel để in bảng phân công.</div><div class="toolbar"><span class="sp"></span><button class="btn" data-ap444 title="Đặt chủ trì, phối hợp và cán bộ phụ trách đơn vị dự toán theo Thông báo 444/TB-KHTC ngày 29/11/2026">' + ic('check', 16) + 'Áp dụng theo TB 444/TB-KHTC</button><button class="btn" data-xpc>' + ic('download', 16) + 'Xuất bảng phân công</button></div>' +
           '<div class="tbl-wrap" style="max-height:72vh;overflow:auto"><table class="tbl"><thead><tr><th>Mã</th><th>Nhiệm vụ</th>' + cbs.map(c => '<th class="center" title="' + e(c.hoTen) + '">' + e(c.tenGoi || c.hoTen) + '</th>').join('') + '</tr></thead><tbody>' +
           dms.map((d, i) => (i === 0 || dms[i - 1].nhom !== d.nhom ? '<tr class="grp"><td colspan="' + (cbs.length + 2) + '">' + (d.nhom === '0' ? '' : e(d.nhom) + '. ') + e(A.nhomTen(d.nhom)) + '</td></tr>' : '') +
             '<tr><td class="nowrap"><b>' + e(d.ma) + '</b></td><td class="wrap" style="min-width:300px">' + e(U.trunc(d.ten, 150)) + (d.goiY ? '<div class="t2">Gợi ý theo thông báo phân công: ' + e(d.goiY) + '</div>' : '') + '</td>' + cbs.map(c => { const v = d.chuTriId === c.id ? 'C' : (d.phoiHopIds || []).includes(c.id) ? 'P' : ''; return '<td class="center"><select class="sel" data-m="' + d.id + ':' + c.id + '" style="height:30px;width:54px;padding:0 4px;font-weight:700;' + (v === 'C' ? 'background:var(--accent-soft);color:var(--accent);border-color:var(--accent)' : v === 'P' ? 'background:var(--info-bg);color:var(--info-fg)' : '') + '" aria-label="' + e(d.ma + ' — ' + c.hoTen) + '"><option value=""></option><option' + (v === 'C' ? ' selected' : '') + '>C</option><option' + (v === 'P' ? ' selected' : '') + '>P</option></select></td>'; }).join('') + '</tr>').join('') + '</tbody></table></div>';
@@ -295,6 +325,7 @@
           if (s.value === 'C') r.chuTriId = cid; else { if (r.chuTriId === cid) r.chuTriId = ''; if (s.value === 'P') r.phoiHopIds.push(cid); }
           try { await S.save('danhmuc', r); } catch (er) { UI.fail(er); }
         });
+        $('[data-ap444]', pane).onclick = () => A.apDungTB444();
         $('[data-xpc]', pane).onclick = () => {
           const aoa = [['BẢNG PHÂN CÔNG CHỨC NĂNG, NHIỆM VỤ — ' + A.cfg('tenDonVi').toUpperCase()], ['Xuất ngày ' + U.fmtDate(U.today()) + '. C: chủ trì; P: phối hợp'], [], ['Mã', 'Nhiệm vụ', 'Căn cứ'].concat(cbs.map(c => c.hoTen))];
           dms.forEach(d => aoa.push([d.ma, d.ten, d.canCu].concat(cbs.map(c => d.chuTriId === c.id ? 'C' : (d.phoiHopIds || []).includes(c.id) ? 'P' : ''))));
