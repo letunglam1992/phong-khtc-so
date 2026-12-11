@@ -225,3 +225,21 @@ test('sao lưu: ngoài 30 bản gần nhất giữ bản cuối mỗi tháng, t�
   assert.ok(con.includes('2026-09-20') && !con.includes('2026-09-05'), 'giữ bản cuối tháng 9');
   assert.ok(con.includes('2024-10-20') && !con.includes('2024-09-20'), 'không quá 24 tháng');
 });
+
+test('báo cáo tháng, quý: kỳ báo cáo, thứ Hai đầu tháng/đầu quý, tên tệp', () => {
+  const NV = require('../src/shared/nhac-viec.js');
+  assert.deepEqual(NV.kyBaoCao('2027-01-04', 'thang'), { loai: 'thang', tu: '2026-12-01', den: '2026-12-31', nhan: 'tháng 12 năm 2026', ma: 'thang-12-2026' });
+  assert.deepEqual(NV.kyBaoCao('2027-01-04', 'quy'), { loai: 'quy', tu: '2026-10-01', den: '2026-12-31', nhan: 'quý IV năm 2026', ma: 'quy-4-2026' });
+  assert.equal(NV.kyBaoCao('2026-07-06', 'quy').nhan, 'quý II năm 2026'); assert.equal(NV.kyBaoCao('2026-07-06', 'quy').den, '2026-06-30');
+  assert.equal(NV.kyBaoCao('2026-03-02', 'thang').den, '2026-02-28');
+  const c = { baoCaoTuan: true, baoCaoThang: true, baoCaoQuy: true };
+  assert.deepEqual(NV.kyCanGui('2026-12-07', c), ['tuan', 'thang'], 'thứ Hai đầu tháng 12: tuần + tháng 11');
+  assert.deepEqual(NV.kyCanGui('2026-12-14', c), ['tuan']);
+  assert.deepEqual(NV.kyCanGui('2027-01-04', c), ['tuan', 'thang', 'quy']);
+  assert.deepEqual(NV.kyCanGui('2027-01-04', { baoCaoQuy: true }), ['quy']);
+  const t = NV.tomTat({ ngansach: [], hopdong: [], goithau: [] }, { today: '2027-01-04' });
+  const bc = NV.baoCaoTuan(t, { today: '2027-01-04', ky: 'quy', vb: { khPhong: 'KHTC' } });
+  assert.equal(bc.ten, 'Báo cáo quý IV năm 2026'); assert.equal(bc.tenTep, 'bao-cao-quy-4-2026.doc');
+  assert.match(bc.html, /hợp đồng quý IV năm 2026/); assert.match(bc.html, /phát sinh trong quý/);
+  assert.equal(NV.baoCaoTuan(t, { today: '2026-12-14' }).tenTep, 'bao-cao-tuan-2026-12-07-den-2026-12-13.doc');
+});

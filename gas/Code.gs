@@ -267,7 +267,7 @@ function caiNhacViec_(req) {
   var c = nhacViecCfg_();
   ['emails', 'url', 'coQuan'].forEach(function (k) { if (req[k] !== undefined) c[k] = String(req[k] || '').slice(0, 1000); });
   if (req.guiCanBo !== undefined) c.guiCanBo = !!req.guiCanBo;
-  if (req.baoCaoTuan !== undefined) c.baoCaoTuan = !!req.baoCaoTuan;
+  ['baoCaoTuan', 'baoCaoThang', 'baoCaoQuy'].forEach(function (k) { if (req[k] !== undefined) c[k] = !!req[k]; });
   if (req.vb !== undefined) c.vb = req.vb && typeof req.vb === 'object' ? req.vb : {};
   if (req.bcNoiNhan !== undefined) c.bcNoiNhan = Array.isArray(req.bcNoiNhan) ? req.bcNoiNhan.slice(0, 10).map(String) : [];
   if (req.sapHet !== undefined) c.sapHet = Math.max(1, Math.min(180, Number(req.sapHet) || 30));
@@ -282,7 +282,7 @@ function caiNhacViec_(req) {
   if (c.on && c.nhacMoc) ScriptApp.newTrigger('nhacMocHangNgay').timeBased().everyDays(1).atHour(7).create();
   return { ok: true, msg: c.on ? 'Đã bật gửi email nhắc việc khoảng 7–8 giờ sáng thứ Hai hằng tuần' + (c.nhacMoc ? '; nhắc bảo lãnh, hợp đồng khi còn 30, 15, 7 ngày hoặc hết hạn (gửi trong ngày chạm mốc).' : '.') : 'Đã tắt email nhắc việc.', state: trangThaiNhacViec_() };
 }
-function trangThaiNhacViec_() { var c = nhacViecCfg_(); return { on: dangBatNhacViec_(), emails: c.emails || '', guiCanBo: !!c.guiCanBo, baoCaoTuan: !!c.baoCaoTuan, sapHet: c.sapHet || 30, gnLech: c.gnLech || 20, nhacMoc: c.nhacMoc !== false && dangBatNhacMoc_(), lanGui: props_().getProperty('NHAC_VIEC_LAN_GUI') || '', ketQua: props_().getProperty('NHAC_VIEC_KET_QUA') || '' }; }
+function trangThaiNhacViec_() { var c = nhacViecCfg_(); return { on: dangBatNhacViec_(), emails: c.emails || '', guiCanBo: !!c.guiCanBo, baoCaoTuan: !!c.baoCaoTuan, baoCaoThang: !!c.baoCaoThang, baoCaoQuy: !!c.baoCaoQuy, sapHet: c.sapHet || 30, gnLech: c.gnLech || 20, nhacMoc: c.nhacMoc !== false && dangBatNhacMoc_(), lanGui: props_().getProperty('NHAC_VIEC_LAN_GUI') || '', ketQua: props_().getProperty('NHAC_VIEC_KET_QUA') || '' }; }
 function hopThu_(s) { return String(s || '').split(/[,;\s]+/).map(function (x) { return x.trim(); }).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }); }
 /** Gửi bản tin. thu: chỉ gửi tới danh sách địa chỉ chung (dùng cho "Gửi thử"). Trả về { ok, gui: [địa chỉ], boQua } */
 function guiNhacViec_(chiChung) {
@@ -294,8 +294,9 @@ function guiNhacViec_(chiChung) {
     var t = NhacViec.tomTat(data, Object.assign({}, o, { canBoId: cbId || '' })), th = NhacViec.thu(t, { ten: ten, today: today, url: c.url, coQuan: c.coQuan });
     if (cbId && !th.soViec) return;   // cán bộ không có việc: không gửi
     var m = { to: den, subject: '[KH-TC số] ' + th.tieuDe, htmlBody: th.html, name: 'Phòng KH-TC số' };
-    // Bản tổng hợp toàn Phòng: đính kèm báo cáo tuần (Word, thể thức NĐ 30) để trình Lãnh đạo Sở
-    if (!cbId && c.baoCaoTuan) { var bc = NhacViec.baoCaoTuan(t, { today: today, vb: c.vb || {}, noiNhan: c.bcNoiNhan }); m.attachments = [Utilities.newBlob(bc.html, 'application/msword', bc.tenTep)]; m.htmlBody = th.html.replace(/<\/div>$/, '<p style="font-size:13px"><b>Kèm theo:</b> ' + bc.ten + ' (tệp Word, dự thảo theo thể thức Nghị định 30/2020/NĐ-CP), rà soát trước khi trình ký.</p></div>'); }
+    // Bản tổng hợp toàn Phòng: đính kèm báo cáo tuần; thứ Hai đầu tháng thêm báo cáo tháng trước, đầu quý thêm báo cáo quý trước (Word, thể thức NĐ 30)
+    var kys = cbId ? [] : NhacViec.kyCanGui(today, c);
+    if (kys.length) { var bcs = kys.map(function (k) { return NhacViec.baoCaoTuan(t, { today: today, ky: k, vb: c.vb || {}, noiNhan: c.bcNoiNhan }); }); m.attachments = bcs.map(function (bc) { return Utilities.newBlob(bc.html, 'application/msword', bc.tenTep); }); m.htmlBody = th.html.replace(/<\/div>$/, '<p style="font-size:13px"><b>Kèm theo:</b> ' + bcs.map(function (bc) { return bc.ten; }).join('; ') + ' (tệp Word, dự thảo theo thể thức Nghị định 30/2020/NĐ-CP), rà soát trước khi trình ký.</p></div>'); }
     try { MailApp.sendEmail(m); gui.push(den); } catch (e) { loi.push(den + ': ' + (e && e.message || e)); }
   };
   var chung = hopThu_(c.emails);
@@ -779,14 +780,32 @@ var NhacViec = (function () {
    * Kỳ báo cáo: tuần trước (thứ Hai đến Chủ nhật liền trước ngày gửi). Số liệu lấy từ tomTat (cùng nguồn với thư).
    * o: { today, vb: { chuQuan, tenSo, tenPhong, khPhong, diaDanh, cv, ten }, noiNhan: [] }. Trả { ten, tenTep, html } (html là tài liệu Word hoàn chỉnh).
    */
+  /**
+   * Kỳ báo cáo liền trước ngày gửi: 'tuan' (thứ Hai - Chủ nhật tuần trước), 'thang' (tháng trước), 'quy' (quý trước).
+   * Trả { loai, tu, den, nhan ('tuần từ ngày … đến ngày …' / 'tháng 11 năm 2026' / 'quý IV năm 2026'), ma (dùng đặt tên tệp) }.
+   */
+  function kyBaoCao(today, loai) {
+    var y = +today.slice(0, 4), m = +today.slice(5, 7), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    if (loai === 'thang') { var ym = m === 1 ? y - 1 : y, mm = m === 1 ? 12 : m - 1, tu = ym + '-' + p2(mm) + '-01'; return { loai: loai, tu: tu, den: addD(y + '-' + p2(m) + '-01', -1), nhan: 'tháng ' + mm + ' năm ' + ym, ma: 'thang-' + p2(mm) + '-' + ym }; }
+    if (loai === 'quy') { var q = Math.floor((m - 1) / 3), yq = q === 0 ? y - 1 : y, qq = q === 0 ? 4 : q, tq = yq + '-' + p2(qq * 3 - 2) + '-01'; return { loai: loai, tu: tq, den: addD(y + '-' + p2(q * 3 + 1) + '-01', -1), nhan: 'quý ' + ['I', 'II', 'III', 'IV'][qq - 1] + ' năm ' + yq, ma: 'quy-' + qq + '-' + yq }; }
+    var den = addD(today, -1), tw = addD(today, -7); return { loai: 'tuan', tu: tw, den: den, nhan: 'tuần từ ngày ' + dd(tw) + ' đến ngày ' + dd(den), ma: 'tuan-' + tw + '-den-' + den };
+  }
+  /** Các kỳ báo cáo cần đính kèm thư sáng thứ Hai: tuần (mỗi tuần), tháng (thứ Hai đầu tiên của tháng), quý (thứ Hai đầu tiên của tháng 1, 4, 7, 10). c: { baoCaoTuan, baoCaoThang, baoCaoQuy } */
+  function kyCanGui(today, c) {
+    var d = +today.slice(8, 10), m = +today.slice(5, 7), ds = [];
+    if (c.baoCaoTuan) ds.push('tuan');
+    if (c.baoCaoThang && d <= 7) ds.push('thang');
+    if (c.baoCaoQuy && d <= 7 && m % 3 === 1) ds.push('quy');
+    return ds;
+  }
   function baoCaoTuan(t, o) {
-    o = o || {}; var v = o.vb || {}, today = o.today, den = addD(today, -1), tu = addD(today, -7), nam = today.slice(0, 4);
+    o = o || {}; var v = o.vb || {}, today = o.today, K = kyBaoCao(today, o.ky || 'tuan'), den = K.den, tu = K.tu, nam = today.slice(0, 4), kyTxt = K.nhan, tenKy = { tuan: 'tuần', thang: 'tháng', quy: 'quý' }[K.loai];
     var dong = function (x) { return String(Math.round(num(x))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }, pc = function (x) { return (num(x)).toFixed(1).replace('.', ','); };
     var P = function (s) { return '<p>' + s + '</p>'; }, tenPhong = v.tenPhong || 'Phòng Kế hoạch - Tài chính';
     var bang = function (cols, rows, phai) { return '<table class="bt"><tr>' + ['TT'].concat(cols).map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr>' + (rows.length ? rows.map(function (r, i) { return '<tr><td class="c">' + (i + 1) + '</td>' + r.map(function (c, j) { return '<td' + (phai && phai.indexOf(j) >= 0 ? ' class="r"' : '') + '>' + c + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + (cols.length + 1) + '" class="c">Không phát sinh.</td></tr>') + '</table>'; };
     var tinhTrang = function (c) { return c < 0 ? 'Quá ' + (-c) + ' ngày' : c === 0 ? 'Hết hạn hôm nay' : 'Còn ' + c + ' ngày'; };
     var mucI = 0, H = function (s) { mucI++; return '<p class="h">' + ['I', 'II', 'III', 'IV', 'V', 'VI'][mucI - 1] + '. ' + s + '</p>'; };
-    var than = P(tenPhong + ' báo cáo tình hình giải ngân, đấu thầu, hợp đồng tuần từ ngày ' + dd(tu) + ' đến ngày ' + dd(den) + ' (số liệu tổng hợp từ phần mềm Phòng KH-TC số đến ngày ' + dd(today) + '), cụ thể như sau:');
+    var than = P(tenPhong + ' báo cáo tình hình giải ngân, đấu thầu, hợp đồng ' + kyTxt + ' (số liệu tổng hợp từ phần mềm Phòng KH-TC số đến ngày ' + dd(today) + '), cụ thể như sau:');
     // I. Giải ngân
     than += H('TÌNH HÌNH GIẢI NGÂN DỰ TOÁN NĂM ' + (t.nam || nam));
     if (t.tong > 0) {
@@ -811,19 +830,19 @@ var NhacViec = (function () {
     if (qh.length) dx.push('Yêu cầu các nhà thầu có hợp đồng quá hạn báo cáo nguyên nhân, cam kết thời gian hoàn thành; xem xét gia hạn hoặc xử lý theo điều khoản hợp đồng.');
     if (t.bl.length) dx.push('Yêu cầu nhà thầu gia hạn bảo lãnh trước khi hết hiệu lực theo quy định của hợp đồng.');
     if ((t.dt || []).length) dx.push('Đôn đốc hoàn thành các bước lựa chọn nhà thầu, ký kết, thanh lý hợp đồng còn tồn đọng nêu tại Mục III.');
-    than += H('ĐỀ XUẤT, KIẾN NGHỊ') + (dx.length ? dx.map(function (s, i) { return P((i + 1) + '. ' + s); }).join('') : P('Không có kiến nghị phát sinh trong tuần.'));
-    than += P('Trên đây là báo cáo tình hình giải ngân, đấu thầu, hợp đồng tuần từ ngày ' + dd(tu) + ' đến ngày ' + dd(den) + '. ' + tenPhong + ' kính báo cáo Lãnh đạo Sở xem xét, chỉ đạo./.');
+    than += H('ĐỀ XUẤT, KIẾN NGHỊ') + (dx.length ? dx.map(function (s, i) { return P((i + 1) + '. ' + s); }).join('') : P('Không có kiến nghị phát sinh trong ' + tenKy + '.'));
+    than += P('Trên đây là báo cáo tình hình giải ngân, đấu thầu, hợp đồng ' + kyTxt + '. ' + tenPhong + ' kính báo cáo Lãnh đạo Sở xem xét, chỉ đạo./.');
     var nn = (o.noiNhan && o.noiNhan.length ? o.noiNhan : ['Lãnh đạo Sở (để báo cáo)', 'Lưu: ' + (v.khPhong || 'KHTC')]);
     var hd = '<table class="k"><tr><td style="width:42%">' + esc(v.tenSo || 'SỞ NÔNG NGHIỆP VÀ MÔI TRƯỜNG') + '<br><b>' + esc(tenPhong.toUpperCase()) + '</b><br>_______<br>Số:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/BC-' + esc(v.khPhong || 'KHTC') + '</td><td><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b>Độc lập - Tự do - Hạnh phúc</b><br>_______________________<br><i>' + esc(v.diaDanh || 'Sơn La') + ', ngày&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;tháng&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;năm ' + nam + '</i></td></tr></table>';
-    var tl = '<p class="tl">BÁO CÁO</p><p class="ty">Tình hình giải ngân, đấu thầu, hợp đồng tuần từ ngày ' + dd(tu) + ' đến ngày ' + dd(den) + '</p><p class="tl" style="margin:0">_______</p>';
+    var tl = '<p class="tl">BÁO CÁO</p><p class="ty">Tình hình giải ngân, đấu thầu, hợp đồng ' + kyTxt + '</p><p class="tl" style="margin:0">_______</p>';
     var ky = '<table class="k"><tr><td class="nn"><b><i>Nơi nhận:</i></b><br>' + nn.map(function (x, i) { return '- ' + esc(x) + (i === nn.length - 1 ? '.' : ';'); }).join('<br>') + '</td><td><b>' + esc(v.cv || 'TRƯỞNG PHÒNG') + '</b><br><br><br><br><br><b>' + esc(v.ten || '') + '</b></td></tr></table>';
     var css = '@page Section1{size:21cm 29.7cm;margin:2cm 1.5cm 2cm 3cm}div.Section1{page:Section1}body{font-family:"Times New Roman";font-size:14pt;line-height:1.3}p{margin:0 0 6pt;text-align:justify;text-indent:1cm}table{border-collapse:collapse}' +
       '.k{width:100%}.k td{text-align:center;vertical-align:top;font-size:13pt}.k td.nn{text-align:left;font-size:11pt;width:50%}.tl{text-align:center;text-indent:0;font-weight:bold;margin:14pt 0 0}.ty{text-align:center;text-indent:0;font-weight:bold;margin:0}' +
       'p.h{font-weight:bold;text-indent:1cm;margin-top:8pt}p.dv{text-align:right;text-indent:0;font-style:italic;font-size:12pt;margin:0}.bt{width:100%;margin:4pt 0 8pt}.bt th,.bt td{border:1px solid #000;padding:2pt 4pt;font-size:11pt;vertical-align:top}.bt th{text-align:center}.bt td.c{text-align:center}.bt td.r{text-align:right;white-space:nowrap}';
-    var ten = 'Báo cáo tuần ' + dd(tu) + ' - ' + dd(den);
-    return { ten: ten, tenTep: 'bao-cao-tuan-' + tu + '-den-' + den + '.doc', html: '﻿<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>' + esc(ten) + '</title><style>' + css + '</style></head><body><div class="Section1">' + hd + tl + '<div style="margin-top:10pt">' + than + '</div>' + ky + '</div></body></html>' };
+    var ten = K.loai === 'tuan' ? 'Báo cáo tuần ' + dd(tu) + ' - ' + dd(den) : 'Báo cáo ' + kyTxt;
+    return { ten: ten, ky: K.loai, tenTep: 'bao-cao-' + K.ma + '.doc', html: '﻿<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>' + esc(ten) + '</title><style>' + css + '</style></head><body><div class="Section1">' + hd + tl + '<div style="margin-top:10pt">' + than + '</div>' + ky + '</div></body></html>' };
   }
-  return { tomTat: tomTat, thu: thu, baoCaoTuan: baoCaoTuan, duBaoDong: duBaoDong, tuanGN: tuanGN, lichSu: lichSu, mocHomNay: mocHomNay, thuMoc: thuMoc, MOC: MOC, hdHan: hdHan, daQDThuHoi: daQDThuHoi, tachQDThuHoi: tachQDThuHoi };
+  return { tomTat: tomTat, thu: thu, baoCaoTuan: baoCaoTuan, kyBaoCao: kyBaoCao, kyCanGui: kyCanGui, duBaoDong: duBaoDong, tuanGN: tuanGN, lichSu: lichSu, mocHomNay: mocHomNay, thuMoc: thuMoc, MOC: MOC, hdHan: hdHan, daQDThuHoi: daQDThuHoi, tachQDThuHoi: tachQDThuHoi };
 })();
 // @@END nhac-viec
 // @@BEGIN ai-tien-ich
