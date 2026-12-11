@@ -1,0 +1,121 @@
+// Kiểm thử giao diện bằng trình duyệt thật (Playwright, Chromium).
+// Chạy: node build.js && node --test tests/ui.test.js
+// Gồm: mọi trang/thẻ hiển thị không lỗi (máy tính, điện thoại 390px không tràn ngang),
+// tìm kiếm theo cụm từ, xử lý hợp đồng quá hạn, chat AI → báo cáo.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+const { chromium, devices } = require('playwright');
+
+const URL = 'file://' + path.resolve(__dirname, '../dist/PhongKHTC-so.html');
+let b;
+before(async () => { b = await chromium.launch(); });
+after(async () => { if (b) await b.close(); });
+
+async function moTrang(opt) {
+  const c = await b.newContext(opt || { viewport: { width: 1360, height: 860 } }), p = await c.newPage();
+  p.loi = []; p.on('pageerror', e => p.loi.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_FILE_NOT_FOUND/.test(m.text())) p.loi.push('CONSOLE ' + m.text().slice(0, 200)); });
+  await p.goto(URL); await p.waitForSelector('.nav-item'); await p.waitForTimeout(400);
+  p.dong = () => c.close();
+  return p;
+}
+
+// Dữ liệu mẫu vừa đủ để các trang có nội dung
+async function napMau(p) {
+  await p.evaluate(async () => {
+    const S = App.Store, dvs = S.all('donvi'), cbs = S.all('canbo'), it = [], cb = i => (cbs[i % (cbs.length || 1)] || {}).id;
+    for (let i = 0; i < 6; i++) { it.push({ c: 'ngansach', rec: { id: 'g' + i, nam: 2026, donViId: (dvs[i % dvs.length] || {}).id, stt: String(i + 1), noiDung: 'Nhóm ' + i } });
+      for (let j = 0; j < 3; j++) it.push({ c: 'ngansach', rec: { id: 'g' + i + '_' + j, parentId: 'g' + i, nam: 2026, donViId: (dvs[i % dvs.length] || {}).id, stt: (i + 1) + '.' + (j + 1), noiDung: 'Nội dung ' + i + '.' + j, duToan: 1e9, giaiNgan: 3e8 + j * 1e8, canBoId: cb(j), gnHist: [{ ngay: '2026-10-31', giaiNgan: 2e8, nguon: 'excel' }, { ngay: '2026-11-29', giaiNgan: 3e8 + j * 1e8, nguon: 'excel' }] } }); }
+    for (let i = 0; i < 12; i++) it.push({ c: 'goithau', rec: { id: 'gt' + i, ten: 'Gói thầu thử ' + i, giaGoiThau: 1e8 * (i + 1), hinhThuc: 'Chỉ định thầu', loai: 'Tư vấn', trangThai: ['khlcnt', 'danglcnt', 'cokq', 'dakyhd'][i % 4], canBoId: cb(i) } });
+    for (let i = 0; i < 8; i++) it.push({ c: 'hopdong', rec: { id: 'hd' + i, so: i + '/HĐ', ten: 'Hợp đồng thử ' + i, goiThauId: 'gt' + i, nhaThau: 'Công ty ' + i, giaTri: 5e8, ngayKy: '2026-03-01', ngayKT: '2026-0' + (i + 1) + '-15', trangThai: 'dang', canBoId: cb(i) } });
+    for (let i = 0; i < 10; i++) it.push({ c: 'nhiemvu', rec: { id: 'nv' + i, ten: 'Nhiệm vụ thử ' + i, han: '2026-12-' + String(10 + i).padStart(2, '0'), chuTriId: cb(i), trangThai: 'dang' } });
+    await S.saveMany(it, { silent: true }); await S.setCfg({ nam: 2026 });
+  });
+}
+
+async function duyetTrang(p, dienThoai) {
+  const routes = await p.$$eval('.nav-item', e => e.map(x => x.dataset.r)), loi = [];
+  for (const r of routes) {
+    await p.evaluate(r => App.go(r), r); await p.waitForTimeout(60);
+    const kiem = async ten => {
+      if (/gặp lỗi khi hiển thị/.test(await p.textContent('#content'))) loi.push('VIEW ' + ten);
+      if (dienThoai) { const ow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (ow > 2) loi.push('TRÀN NGANG ' + ten + ' +' + ow + 'px'); }
+    };
+    await kiem(r);
+    const soThe = await p.evaluate(() => document.querySelectorAll('#content .tabs [role=tab], #content .tabs button').length);
+    for (let i = 0; i < soThe; i++) {
+      const ten = await p.evaluate(i => { const x = document.querySelectorAll('#content .tabs [role=tab], #content .tabs button')[i]; if (!x) return null; x.click(); return x.innerText.trim(); }, i);
+      if (!ten) continue; await p.waitForTimeout(40); await kiem(r + '/' + ten);
+    }
+  }
+  return { routes, loi };
+}
+
+test('máy tính: mọi trang và thẻ hiển thị không lỗi', async () => {
+  const p = await moTrang(); await napMau(p);
+  const { routes, loi } = await duyetTrang(p, false);
+  assert.ok(routes.length > 10, 'có đủ trang trên thanh bên');
+  assert.deepEqual(loi.concat(p.loi), []);
+  await p.dong();
+});
+
+test('điện thoại 390px: không tràn ngang, đầu trang một hàng', async () => {
+  const p = await moTrang({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await napMau(p);
+  const { loi } = await duyetTrang(p, true);
+  assert.deepEqual(loi.concat(p.loi), []);
+  const h = await p.evaluate(() => document.querySelector('header, .topbar, .hdr').getBoundingClientRect().height);
+  assert.ok(h < 110, 'đầu trang cao ' + h + 'px');
+  await p.dong();
+});
+
+test('tìm kiếm danh sách theo cụm từ: "xã chiềng sơn" chỉ ra đúng gói', async () => {
+  const p = await moTrang();
+  await p.evaluate(async () => { const t = ['Đo đạc các xã Chiềng An, Muổi Nọi, Thuận Châu, tỉnh Sơn La', 'Đo đạc các xã Chiềng Mai, Phiêng Cằm, tỉnh Sơn La', 'Đo đạc địa chính xã Chiềng Sơn, huyện Mộc Châu', 'Ảnh viễn thám tỉnh Sơn La'];
+    await App.Store.saveMany(t.map((x, i) => ({ c: 'goithau', rec: { id: 'g' + i, ten: x, giaGoiThau: 1e8 } })), { silent: true }); App.go('dauthau'); });
+  await p.waitForTimeout(200);
+  await p.evaluate(() => [...document.querySelectorAll('#content .tabs button')].find(x => /Gói thầu/.test(x.innerText)).click()); await p.waitForTimeout(200);
+  const dem = async q => { await p.fill('#content .search input', q); await p.waitForTimeout(350); return p.evaluate(() => [...document.querySelectorAll('#content tbody tr')].map(r => r.innerText).filter(x => /Đo đạc|Ảnh/.test(x))); };
+  let r = await dem('xã chiềng sơn'); assert.equal(r.length, 1); assert.match(r[0], /Chiềng Sơn/);
+  r = await dem('sơn la'); assert.equal(r.length, 3);
+  r = await dem('chiềng mường'); assert.match(await p.textContent('[data-timgy]'), /.+/, 'không khớp cụm → có dòng gợi ý');
+  assert.deepEqual(p.loi, []); await p.dong();
+});
+
+test('hợp đồng quá hạn: gia hạn, công văn đôn đốc, chuyển chờ thanh lý', async () => {
+  const p = await moTrang();
+  await p.evaluate(async () => {
+    await App.Store.saveMany([{ c: 'hopdong', rec: { id: 'h2', so: '269/2025/HĐTV-SNNMT', ten: 'Tư vấn xác định ranh giới', nhaThau: 'Công ty TNHH Đo đạc Tây Bắc', giaTri: 5e8, ngayKy: '2026-04-01', ngayKT: '2026-11-20', trangThai: 'dang' } }], { silent: true });
+    await App.Store.setCfg({ nam: 2026 }); App.go('tongquan');
+  });
+  await p.waitForTimeout(300);
+  assert.ok(await p.locator('#dash-issues [data-hdxl]').count() >= 1, 'có nút Xử lý trên dòng cảnh báo');
+  await p.locator('#dash-issues [data-hdxl]').first().click(); await p.waitForTimeout(200);
+  await p.click('[data-xl="gh"]'); await p.waitForTimeout(200);
+  await p.fill('#gh_den', '2026-12-31'); await p.click('.ov button.primary'); await p.waitForTimeout(300);
+  assert.deepEqual(await p.evaluate(() => { const h = App.Store.get('hopdong', 'h2'); return [App.L.hd(h).han, (h.phuLuc || []).length]; }), ['2026-12-31', 1]);
+  await p.evaluate(() => App.hdXuLy('h2')); await p.waitForTimeout(200);
+  await p.click('[data-xl="dd"]'); await p.waitForTimeout(300);
+  assert.match(await p.textContent('.vb-xem'), /269\/2025\/HĐTV-SNNMT/);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.evaluate(() => App.hdXuLy('h2')); await p.waitForTimeout(200);
+  await p.click('[data-xl="nt"]'); await p.waitForTimeout(200); await p.click('.ov:last-child button.primary'); await p.waitForTimeout(300);
+  assert.equal(await p.evaluate(() => App.Store.get('hopdong', 'h2').trangThai), 'nghiemthu');
+  assert.deepEqual(p.loi, []); await p.dong();
+});
+
+test('chat AI → soạn thành báo cáo (điện thoại)', async () => {
+  const p = await moTrang({ ...devices['iPhone 13'] });
+  await p.evaluate(async () => {
+    await App.Store.saveMany([{ c: 'ngansach', rec: { id: 'n1', nam: 2026, stt: '1', noiDung: 'Đo đạc địa chính', duToan: 2e9, giaiNgan: 5e8 } }], { silent: true });
+    await App.Store.setCfg({ nam: 2026 });
+    App.AI.coSan = () => true;
+    App.AI.goi = async () => ({ text: '## I. Tình hình\n- Giải ngân đạt **25,0%** [1].\n## II. Đề xuất\n- Đôn đốc đơn vị hoàn thiện hồ sơ thanh toán.', tenMoHinh: 'Thử' });
+  });
+  await p.tap('.cb-fab'); await p.waitForTimeout(200);
+  await p.fill('.cb-f textarea', 'Đề xuất phương án chỉ đạo để đẩy nhanh giải ngân?'); await p.tap('.cb-f button[type=submit]'); await p.waitForTimeout(500);
+  await p.tap('[data-bcai]'); await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => App.vs.bc && App.vs.bc.type), 'ai');
+  assert.match(await p.textContent('.bc-giay'), /Đôn đốc đơn vị/);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 2, 'không tràn ngang');
+  assert.deepEqual(p.loi, []); await p.dong();
+});
