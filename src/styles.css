@@ -572,3 +572,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   .modal .tabs{flex-wrap:wrap;overflow:visible}
 }
 .tim-gy:empty{display:none}.tim-gy{flex:1 1 100%;order:99}
+
+/* Điện thoại: vùng bấm của liên kết trong nội dung ≥ 30px (không đổi bố cục); màn ≤400px: nút sáng/tối chuyển vào menu bên để đầu trang giữ một hàng */
+.side-foot #theme2{display:none}
+@media (max-width:600px){#content a:not(.btn):not(.tbtn){display:inline-block;padding:7px 2px;margin:-7px -2px}}
+@media (max-width:400px){.top-tools #theme{display:none}.side-foot #theme2{display:inline-flex;color:var(--text);background:transparent;border:1px solid var(--border)}.top-tools label.tbtn select{max-width:96px}}

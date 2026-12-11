@@ -68,6 +68,15 @@ test('điện thoại 390px: không tràn ngang, đầu trang một hàng', asyn
   await p.dong();
 });
 
+test('điện thoại 360px: đầu trang không xuống hàng, nút sáng/tối ở menu bên', async () => {
+  const p = await moTrang({ viewport: { width: 360, height: 760 }, hasTouch: true, isMobile: true });
+  const h = await p.evaluate(() => document.querySelector('header.top').getBoundingClientRect().height);
+  assert.ok(h < 110, 'đầu trang cao ' + h + 'px');
+  await p.click('#menu'); await p.waitForTimeout(300); await p.click('#theme2');
+  assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark');
+  assert.deepEqual(p.loi, []); await p.dong();
+});
+
 test('tìm kiếm danh sách theo cụm từ: "xã chiềng sơn" chỉ ra đúng gói', async () => {
   const p = await moTrang();
   await p.evaluate(async () => { const t = ['Đo đạc các xã Chiềng An, Muổi Nọi, Thuận Châu, tỉnh Sơn La', 'Đo đạc các xã Chiềng Mai, Phiêng Cằm, tỉnh Sơn La', 'Đo đạc địa chính xã Chiềng Sơn, huyện Mộc Châu', 'Ảnh viễn thám tỉnh Sơn La'];
