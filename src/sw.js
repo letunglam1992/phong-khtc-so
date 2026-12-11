@@ -16,3 +16,8 @@ self.addEventListener('fetch', ev => {
   }
   ev.respondWith(caches.match(req).then(cu => { const moi = fetch(req).then(r => { if (r.ok) { const c = r.clone(); caches.open(BAN).then(x => x.put(req, c)); } return r; }).catch(() => cu); return cu || moi; }));
 });
+// Bấm vào thông báo: đưa ứng dụng đang mở lên trước và chuyển tới trang liên quan; chưa mở thì mở mới
+self.addEventListener('notificationclick', ev => {
+  ev.notification.close(); const r = (ev.notification.data && ev.notification.data.route) || 'tongquan';
+  ev.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ds => { const c = ds[0]; if (c) { c.postMessage({ khtcGo: r }); return c.focus(); } return self.clients.openWindow('./#' + r); }));
+});

@@ -105,6 +105,7 @@
     catch (er) { app.innerHTML = '<div style="padding:40px;max-width:640px;margin:auto"><h2>Không mở được kho dữ liệu của trình duyệt</h2><p>' + e(er.message || er) + '</p><p>Hãy thử mở bằng Chrome, Edge hoặc Firefox ở cửa sổ thường (không phải cửa sổ ẩn danh).</p></div>'; return; }
     const first = await A.Seed.firstRun();
     try { await A.Seed.boSungCanBo(); await A.Seed.goiYTB444(); } catch (x) { console.warn(x); }
+    try { if (A.TB) A.TB.khoiDong(); } catch (x) { console.warn(x); }
     // Kiểm tra định kỳ (mỗi 7 ngày trên máy này): còn lỗi ảnh hưởng số liệu ở Sức khỏe dữ liệu thì nhắc
     setTimeout(() => { try {
       const nay = A.U.today(), lan = A.Store.cfg.skKiemTra; if (lan && A.U.diffDays(nay, lan) < 7) return;
