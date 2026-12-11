@@ -318,6 +318,42 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
 - **Trợ lý AI** mở toàn màn hình; không tự bật bàn phím; ô nhập chữ cỡ 16 để iPhone không tự phóng to trang.
 - Hộp chi tiết, biểu mẫu: các nút ở chân hộp xếp một hàng, vuốt ngang để thấy hết; nút chính (*Sửa*, *Lưu*) đứng đầu, *Xóa* ở cuối. Thông báo nổi hiện phía trên các nút nổi.
 
+## 4m. Tìm kiếm theo cụm từ, nhập kết quả LCNT, thông báo trên điện thoại, báo cáo tháng/quý (tháng 12/2026)
+
+**Tìm kiếm theo cụm từ** (ô tìm của các danh sách và Ctrl K)
+- Gõ nhiều chữ thì tìm đúng **cụm liền nhau**: gõ *xã chiềng sơn* chỉ ra gói thầu, hợp đồng có cụm "Chiềng Sơn", không ra các gói "các xã Chiềng An… tỉnh Sơn La". Các chữ chỉ cấp hành chính (*xã, phường, huyện, tỉnh, thị trấn*) được bỏ qua khi tìm.
+- Không có kết quả đúng cụm thì phần mềm tự tìm theo từng chữ và ghi dòng nhắc dưới ô tìm.
+- Muốn giữ nguyên chữ "xã", "huyện"… khi tìm: đặt cụm trong ngoặc kép, ví dụ *"xã chiềng sơn"*.
+- Áp dụng cho cả tab Gói thầu, mua sắm và tab Hợp đồng.
+
+**Chi tiết gói thầu: dòng "Hợp đồng đã ký"** — ngay dưới *Giá trúng thầu*, liệt kê hợp đồng của gói (số, ngày ký, giá trị sau phụ lục, tỷ lệ đã thanh toán, tình trạng). Bấm số hợp đồng để mở chi tiết hợp đồng.
+
+**Nhập kết quả LCNT từ Hệ thống mạng đấu thầu quốc gia** (Đấu thầu, hợp đồng → nút **Nhập kết quả LCNT**)
+1. Mở trang kết quả lựa chọn nhà thầu trên muasamcong.mpi.gov.vn, bôi đen toàn bộ (Ctrl A), chép (Ctrl C), dán vào ô; dán được nhiều gói liên tiếp. Hoặc chọn tệp Excel, CSV tải từ Hệ thống (có cột Tên gói thầu, Nhà thầu trúng thầu, Giá trúng thầu…).
+2. Bấm **Đọc, khớp gói thầu**. Phần mềm khớp theo số TBMT; chưa có số TBMT thì theo tên (hiện % giống nhau). Kiểm tra cột *Gói thầu trên phần mềm*, chọn *Bỏ qua* với gói không cần ghi. Cột *Sẽ cập nhật* nêu từng thay đổi; giá trúng lớn hơn giá gói thầu được tô đỏ.
+3. Bấm **Ghi kết quả**: ghi số TBMT, nhà thầu, giá trúng, số và ngày quyết định kết quả; tình trạng chuyển *Đã có kết quả LCNT* (nếu đang ở bước trước); thêm bước *Phê duyệt kết quả lựa chọn nhà thầu* vào tiến trình. Không ghi đè gói đã ký hợp đồng về bước trước.
+
+**Thông báo trên điện thoại** (Thiết lập → thẻ *Thông báo trên điện thoại*)
+- Cần mở phần mềm bằng địa chỉ web (https) và nên **cài như ứng dụng** (nút *Cài ứng dụng*; iPhone: Safari → Chia sẻ → *Thêm vào Màn hình chính*, iOS 16.4 trở lên). Tích *Bật thông báo trên máy này* và cho phép khi trình duyệt hỏi.
+- Báo hai loại: **việc mức Đỏ** của Bảng điều hành; **bảo lãnh, thời hạn hợp đồng** còn 30, 15, 7 ngày và hết hạn hôm nay. Bấm thông báo để mở đúng trang.
+- Kiểm tra khi mở phần mềm, khi quay lại ứng dụng và mỗi 30 phút lúc đang mở; mỗi việc chỉ báo một lần trong ngày. **Khi ứng dụng đã đóng hẳn thì không có thông báo** (phần mềm không có máy chủ đẩy tin); việc gấp vẫn gửi qua thư điện tử.
+- Nút **Gửi thông báo thử** để kiểm tra. Trình duyệt chặn thông báo thì mở cài đặt trang web (biểu tượng ổ khóa) → Thông báo → Cho phép.
+
+**Báo cáo tháng, quý qua email** (thẻ nhắc việc qua email)
+- Tích **Đính kèm báo cáo tháng trước** (gửi vào thư thứ Hai đầu tiên của tháng) và/hoặc **báo cáo quý trước** (thư thứ Hai đầu tiên của tháng 1, 4, 7, 10). Cùng thể thức, người ký, nơi nhận như báo cáo tuần; tên tệp dạng *bao-cao-thang-11-2026.doc*, *bao-cao-quy-4-2026.doc*.
+- Số liệu giải ngân, hợp đồng, đấu thầu tính đến ngày gửi (không chốt riêng tại ngày cuối kỳ); rà soát trước khi trình ký.
+- Ô chọn cạnh nút **Xem** để xem trước báo cáo tuần, tháng trước hoặc quý trước.
+
+**Máy chủ đồng bộ**
+- Phần Đồng bộ ghi *dữ liệu trên máy chủ khoảng … KB/MB* và *máy chủ xử lý … giây*. Khi dữ liệu trên 20 MB hoặc xử lý trên 20 giây, phần mềm nhắc xóa bớt dữ liệu cũ (Apps Script giới hạn 6 phút mỗi lần chạy).
+- Dấu xóa (ghi nhận bản ghi đã xóa) quá 90 ngày được máy chủ tự dọn. Máy lâu không đồng bộ sẽ nhận danh sách bản ghi đang có và tự bỏ các bản ghi đã bị xóa ở máy khác (trừ bản ghi đang chờ gửi).
+
+**AI ổn định hơn**: kết quả AI bị cắt giữa chừng (hết lượt chữ) vẫn đọc được phần đầy đủ; giá trị bị cắt dở (ví dụ số tiền thiếu chữ số) được bỏ, không ghi sai. Hội thoại quá dài tự cắt bớt phần cũ. Gọi AI qua máy chủ Apps Script có thời gian chờ, không treo.
+
+**Điện thoại màn hình nhỏ (360px)**: thanh đầu trang vẫn một hàng; nút giao diện sáng/tối chuyển xuống chân menu bên. Liên kết trong nội dung có vùng bấm lớn hơn.
+
+**Cập nhật máy chủ**: các chức năng đồng bộ, báo cáo tháng/quý cần dán lại `gas/Code.gs` bản mới vào Apps Script → Triển khai → Quản lý triển khai → Sửa → Phiên bản mới.
+
 ## 5. Sao lưu, khôi phục
 
 - Dữ liệu nằm trong IndexedDB của **trình duyệt trên máy đang dùng**. Xóa dữ liệu duyệt web, dùng cửa sổ ẩn danh, đổi trình duyệt hoặc đổi máy sẽ không thấy dữ liệu.
