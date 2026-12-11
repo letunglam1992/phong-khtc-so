@@ -300,9 +300,10 @@
     if (f.type === 'refs') return (v || []).map(id => { const n = Sc.refName(f.ref, id); return n ? (f.ref === 'canbo' ? '<span class="tag">' + e(n) + '</span>' : '<div><a href="#" data-open="' + f.ref + ':' + e(id) + '">' + e(n) + '</a></div>') : ''; }).join(' ');
     return e(Sc.text(f, v));
   };
-  UI.dl = (coll, rec, keys) => {
-    const sc = Sc.C[coll];
-    const rows = (keys || sc.fields.map(f => f.k)).map(k => { const f = Sc.field(coll, k), h = UI.valueHtml(f, rec[k], rec); return h ? '<dt>' + e(f.label) + '</dt><dd>' + h + '</dd>' : ''; }).join('');
+  // them: [{ sau: khóa trường, nhan, html }] — dòng bổ sung (không phải trường dữ liệu) chèn sau trường tương ứng
+  UI.dl = (coll, rec, keys, them) => {
+    const sc = Sc.C[coll], ds = them || [];
+    const rows = (keys || sc.fields.map(f => f.k)).map(k => { const f = Sc.field(coll, k), h = UI.valueHtml(f, rec[k], rec); return (h ? '<dt>' + e(f.label) + '</dt><dd>' + h + '</dd>' : '') + ds.filter(x => x.sau === k && x.html).map(x => '<dt>' + e(x.nhan) + '</dt><dd>' + x.html + '</dd>').join(''); }).join('');
     return '<dl class="dl">' + rows + '</dl>';
   };
   UI.histHtml = (coll, id) => {
@@ -332,7 +333,7 @@
   UI.detail = o => {
     const sc = Sc.C[o.coll], rec = S.get(o.coll, o.id);
     if (!rec) { UI.toast('Bản ghi không còn tồn tại.', 'bad'); return; }
-    const tabs = [{ t: 'Thông tin', html: () => (A.extNote ? A.extNote(rec) : '') + (o.head ? o.head(rec) : '') + UI.dl(o.coll, rec, o.keys) }].concat(o.extraTabs || []).concat([{ t: 'Lịch sử cập nhật', html: () => UI.histHtml(o.coll, rec.id) }]);
+    const tabs = [{ t: 'Thông tin', html: () => (A.extNote ? A.extNote(rec) : '') + (o.head ? o.head(rec) : '') + UI.dl(o.coll, rec, o.keys, o.dlThem ? o.dlThem(rec) : null) }].concat(o.extraTabs || []).concat([{ t: 'Lịch sử cập nhật', html: () => UI.histHtml(o.coll, rec.id) }]);
     const body = document.createElement('div');
     const show = i => {
       body.innerHTML = '<div class="tabs" role="tablist">' + tabs.map((t, j) => '<button role="tab" aria-selected="' + (i === j) + '" class="' + (i === j ? 'on' : '') + '" data-tab="' + j + '">' + e(t.t) + '</button>').join('') + '</div><div>' + tabs[i].html(rec) + '</div>';

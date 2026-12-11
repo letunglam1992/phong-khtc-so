@@ -87,6 +87,12 @@ test('tìm kiếm danh sách theo cụm từ: "xã chiềng sơn" chỉ ra đún
   let r = await dem('xã chiềng sơn'); assert.equal(r.length, 1); assert.match(r[0], /Chiềng Sơn/);
   r = await dem('sơn la'); assert.equal(r.length, 3);
   r = await dem('chiềng mường'); assert.match(await p.textContent('[data-timgy]'), /.+/, 'không khớp cụm → có dòng gợi ý');
+  // Tab Hợp đồng dùng cùng cách tìm
+  await p.evaluate(async () => { const t = ['Tư vấn đo đạc 03 xã Tú Nang, Mường Lựm, Chiềng Hặc thuộc huyện Yên Châu, tỉnh Sơn La', 'Đo đạc địa chính xã Chiềng Sơn, tỉnh Sơn La'];
+    await App.Store.saveMany(t.map((x, i) => ({ c: 'hopdong', rec: { id: 'h' + i, so: i + '/HĐ', ten: x, giaTri: 1e8, trangThai: 'dang' } })), { silent: true }); App.render(); });
+  await p.waitForTimeout(200);
+  await p.evaluate(() => [...document.querySelectorAll('#content .tabs button')].find(x => /Hợp đồng/.test(x.innerText)).click()); await p.waitForTimeout(200);
+  r = await dem('chiềng sơn'); assert.equal(r.length, 1, 'hợp đồng: chỉ ra đúng xã Chiềng Sơn'); assert.match(r[0], /xã Chiềng Sơn/);
   assert.deepEqual(p.loi, []); await p.dong();
 });
 
@@ -123,6 +129,10 @@ test('nhập kết quả LCNT dán từ Hệ thống mạng đấu thầu: khớ
   const g = await p.evaluate(() => App.Store.get('goithau', 'g1'));
   assert.deepEqual([g.nhaThau, g.giaTrung, g.trangThai, g.soTBMT, g.qdKQSo, g.qdKQNgay, (g.tienTrinh || []).length], ['Công ty TNHH Đo đạc Tây Bắc', 2350000000, 'cokq', 'IB2600123456-00', '812/QĐ-SNNMT', '2026-11-15', 1]);
   assert.equal(await p.evaluate(() => App.Store.get('goithau', 'g2').nhaThau || ''), '');
+  // Chi tiết gói thầu: dòng "Hợp đồng đã ký" mở được hợp đồng
+  await p.evaluate(async () => { await App.Store.saveMany([{ c: 'hopdong', rec: { id: 'hd1', so: '15/2026/HĐTV', goiThauId: 'g1', ten: 'Tư vấn đo đạc', giaTri: 235e7, ngayKy: '2026-11-20', trangThai: 'dang' } }], { silent: true }); App.open('goithau', 'g1'); });
+  await p.waitForTimeout(300); await p.click('dt:has-text("Hợp đồng đã ký") + dd a'); await p.waitForTimeout(300);
+  assert.match(await p.evaluate(() => [...document.querySelectorAll('.ov .modal-h h3')].pop().innerText), /15\/2026\/HĐTV/);
   assert.deepEqual(p.loi, []); await p.dong();
 });
 
