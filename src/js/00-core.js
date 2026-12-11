@@ -98,6 +98,20 @@ App.APP_ID = 'khtc-so-son-la';
 
   /* ---------- Chuỗi ---------- */
   U.esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* Tìm theo cụm từ: nhiều từ thì phải đứng liền nhau đúng thứ tự (từ cuối được gõ dở), bỏ các chữ chỉ cấp hành chính
+     (xã, phường, huyện, tỉnh, các…) để "xã Chiềng Sơn" khớp "các xã Chiềng Sơn, …" mà không khớp "xã Chiềng An … tỉnh Sơn La".
+     Đặt trong ngoặc kép để khớp đúng nguyên cụm. tu(): kiểu cũ (đủ các từ, không cần liền nhau) để dùng khi không có kết quả. */
+  U.khop = q => {
+    const raw = String(q || '').trim(), dung = /^".+"$/.test(raw), nq = U.norm(dung ? raw.slice(1, -1) : raw).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!nq) return null;
+    let w = nq.split(' ');
+    const HC = /^(xa|phuong|huyen|tinh|cac|tt|thi|tran)$/;
+    if (!dung && w.length > 1 && w.some(x => !HC.test(x))) w = w.filter((x, i) => !HC.test(x) || (x === 'thi' && w[i + 1] !== 'tran') || (x === 'tran' && w[i - 1] !== 'thi'));
+    const cum = ' ' + w.join(' '), sach = h => ' ' + U.norm(h).replace(/[^a-z0-9]+/g, ' ') + ' ';
+    return { nhieu: w.length > 1, tuKhoa: w.join(' '),
+      cum: h => w.length > 1 ? sach(h).includes(cum) : U.norm(h).includes(w[0]),
+      tu: h => { const x = U.norm(h); return nq.split(' ').every(t => x.includes(t)); } };
+  };
   U.norm = s => String(s === null || s === undefined ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
   U.uid = p => (p || 'r') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   U.clone = o => JSON.parse(JSON.stringify(o));

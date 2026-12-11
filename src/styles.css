@@ -571,3 +571,4 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   .modal-f::-webkit-scrollbar{display:none}.modal-f>*{flex:none}.modal-f .sp{display:none}.modal-f .btn.primary{order:-1}.modal-f .btn.danger,.modal-f .btn.xoa{order:9}
   .modal .tabs{flex-wrap:wrap;overflow:visible}
 }
+.tim-gy:empty{display:none}.tim-gy{flex:1 1 100%;order:99}

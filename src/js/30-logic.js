@@ -870,12 +870,12 @@
   /* ================= TÌM KIẾM TOÀN CỤC ================= */
   L.search = (q, limit) => {
     const nq = U.norm(q); if (nq.length < 2) return [];
-    const words = nq.split(' '), res = [];
+    const km = U.khop(q), res = [];
     A.Schema.TRACKED.forEach(c => {
       const sc = A.Schema.get(c);
       S.all(c).forEach(r => {
         const hay = U.norm(sc.fields.filter(f => ['text', 'textarea', 'select', 'ref'].includes(f.type)).map(f => A.Schema.text(f, r[f.k])).join(' | '));
-        if (words.every(w => hay.includes(w))) res.push({ c, r, title: sc.title(r), label: sc.label, hit: U.norm(sc.title(r)).includes(nq) ? 2 : 1 });
+        if (km && km.cum(hay)) res.push({ c, r, title: sc.title(r), label: sc.label, hit: U.norm(sc.title(r)).includes(nq) ? 2 : 1 });
       });
     });
     return res.sort((a, b) => b.hit - a.hit).slice(0, limit || 40);

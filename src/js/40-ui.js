@@ -412,7 +412,7 @@
     if (cfg.moneyRange && (!st.m || !cfg.moneyRange.some(x => x.k === st.m.k))) st.m = { k: cfg.moneyRange[0].k, tu: '', den: '' };
     const cfg0 = cfg, mauAll = () => (S.cfg.mauLoc || {}), mau = () => mauAll()[cfg.key] || [];
     const soTien = v => { const n = U.parseNum(v); return n === null || n === '' || isNaN(n) ? '' : +n; };
-    root.innerHTML = (cfg.top || '') + '<div class="toolbar"><div class="search">' + ic('search', 16) + '<input class="inp" type="search" placeholder="Tìm trong danh sách…" value="' + e(st.q) + '" aria-label="Tìm trong danh sách"></div>' +
+    root.innerHTML = (cfg.top || '') + '<div class="toolbar"><div class="search">' + ic('search', 16) + '<input class="inp" type="search" placeholder="Tìm trong danh sách…" value="' + e(st.q) + '" aria-label="Tìm trong danh sách"></div><div class="small muted tim-gy" data-timgy></div>' +
       (cfg.filters || []).map(f => '<select class="sel" data-f="' + f.k + '" aria-label="' + e(f.label) + '"><option value="">' + e(f.label) + ': tất cả</option>' + f.opts().map(o => '<option value="' + e(o[0]) + '"' + (st.f[f.k] === o[0] ? ' selected' : '') + '>' + e(o[1]) + '</option>').join('') + '</select>').join('') +
       (cfg.groups ? '<select class="sel" data-grpby aria-label="Nhóm theo"><option value="">Không nhóm</option>' + cfg.groups.map(g => '<option value="' + g.k + '"' + ((st.g === undefined ? cfg.groupDefault : st.g) === g.k ? ' selected' : '') + '>Nhóm theo: ' + e(g.label) + '</option>').join('') + '</select>' : '') +
       '<button class="btn sm ghost" data-clear>Bỏ lọc</button>' +
@@ -447,14 +447,18 @@
       return p.join('; ');
     };
     const draw = () => {
-      const all = cfg.rows(), nq = U.norm(st.q), words = nq ? nq.split(' ') : [], df = dField(), dtu = st.d && st.d.tu, dden = st.d && st.d.den, mf = mField(), mtu = st.m ? st.m.tu : '', mden = st.m ? st.m.den : '';
+      const all = cfg.rows(), nq = U.norm(st.q), km = U.khop(st.q), df = dField(), dtu = st.d && st.d.tu, dden = st.d && st.d.den, mf = mField(), mtu = st.m ? st.m.tu : '', mden = st.m ? st.m.den : '';
       current = all.filter(r => {
         if (df && (dtu || dden)) { const v = df.val(r); if (!U.isISO(v) || (dtu && v < dtu) || (dden && v > dden)) return false; }
         if (mf && (mtu !== '' || mden !== '')) { const v = mf.val(r); if (!v || (mtu !== '' && v < mtu) || (mden !== '' && v > mden)) return false; }
         for (const f of (cfg.filters || [])) { const v = st.f[f.k]; if (v && !f.test(r, v)) return false; }
-        if (words.length) { const hay = U.norm(text(r)); if (!words.every(w => hay.includes(w))) return false; }
+        if (km && !km.cum(text(r))) return false;
         return true;
       });
+      // Không có dòng nào chứa nguyên cụm từ: tìm lại theo từng từ rời (như trước) và báo cho người dùng biết
+      let tuRoi = false;
+      if (km && km.nhieu && !current.length) { tuRoi = true; current = all.filter(r => { if (df && (dtu || dden)) { const v = df.val(r); if (!U.isISO(v) || (dtu && v < dtu) || (dden && v > dden)) return false; } if (mf && (mtu !== '' || mden !== '')) { const v = mf.val(r); if (!v || (mtu !== '' && v < mtu) || (mden !== '' && v > mden)) return false; } for (const f of (cfg.filters || [])) { const v = st.f[f.k]; if (v && !f.test(r, v)) return false; } return km.tu(text(r)); }); }
+      const gy = $('[data-timgy]', root); if (gy) gy.innerHTML = km && km.nhieu ? (tuRoi ? 'Không có dòng chứa liền cụm "' + e(km.tuKhoa) + '" — đang hiện các dòng có đủ các từ (không liền nhau).' : 'Tìm theo cụm từ liền nhau "' + e(km.tuKhoa) + '". Đặt trong ngoặc kép để khớp nguyên văn.') : '';
       const filtered = !!(nq || Object.values(st.f).some(Boolean) || dtu || dden || mtu !== '' || mden !== '');
       $('[data-clear]', root).classList.toggle('hide', !filtered); $('[data-luumau]', root).classList.toggle('hide', !filtered);
       if (!all.length) { body.innerHTML = '<div class="card">' + UI.empty((cfg.empty && cfg.empty.t) || 'Chưa có dữ liệu', (cfg.empty && cfg.empty.p) || 'Bấm "Thêm" để nhập bản ghi đầu tiên, hoặc "Nhập Excel" để đưa dữ liệu có sẵn vào.') + '</div>'; return; }
