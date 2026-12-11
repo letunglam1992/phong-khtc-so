@@ -568,12 +568,63 @@ var TrichVB = (function () {
     return a;
   }
   /** Mức giống nhau của hai tên (0..1) theo tập từ — dùng để gợi ý gói thầu, hợp đồng đã có */
+  /* ---------- Kết quả LCNT dán/tải từ Hệ thống mạng đấu thầu quốc gia ----------
+     Nhận: (1) bảng (dòng tiêu đề + các dòng, phân cách bằng tab hoặc mảng 2 chiều từ Excel/CSV);
+           (2) văn bản chép từ trang chi tiết: "Nhãn: giá trị" hoặc nhãn một dòng, giá trị dòng sau; nhiều gói thì mỗi gói bắt đầu bằng Mã/Số TBMT.
+     Trả [{ soTBMT, ten, nhaThau, mst, giaTrung, giaGoiThau, qdKQSo, qdKQNgay, hinhThuc, tgHD }] (bỏ dòng không có tên gói lẫn số TBMT). */
+  var KQ_NHAN = [
+    ['soTBMT', /^(ma|so) (tbmt|thong bao moi thau|e-?tbmt)|^ma goi thau|^ma tbmt|^so tbmt|^ma khlcnt/],
+    ['ten', /^ten goi thau/],
+    ['nhaThau', /^(ten )?nha thau trung thau|^ten nha thau|^nha thau duoc (de nghi|lua chon)|^nha thau$|^ten lien danh/],
+    ['mst', /^ma (so thue|dinh danh)|^so dkkd|^ma so doanh nghiep/],
+    ['giaTrung', /^gia trung thau|^gia (hop dong|de nghi trung thau)|^gia trung/],
+    ['giaGoiThau', /^gia goi thau|^du toan goi thau/],
+    ['qdKQSo', /^so (quyet dinh|qd)( phe duyet)?( ket qua)?|^quyet dinh phe duyet( ket qua)?$|^so hieu quyet dinh/],
+    ['qdKQNgay', /^ngay (phe duyet|quyet dinh|ban hanh)( ket qua)?|^ngay phe duyet kqlcnt/],
+    ['hinhThuc', /^hinh thuc (lua chon nha thau|lcnt)/],
+    ['tgHD', /^thoi gian (thuc hien hop dong|thuc hien goi thau)/]
+  ];
+  var MA_TBMT = /\b(I[BCRP]|P[LR]|C[RB])\d{8,12}(?:-\d{2})?\b/;
+  function nhanKQ(s) { var k = boDau(String(s || '')).replace(/[*:•\-–]+\s*$/, '').replace(/\s+/g, ' ').trim(); if (!k || k.length > 60) return ''; for (var i = 0; i < KQ_NHAN.length; i++) if (KQ_NHAN[i][1].test(k)) return KQ_NHAN[i][0]; return ''; }
+  function chuanKQ(o) {
+    var r = {}; Object.keys(o).forEach(function (k) { var v = o[k]; r[k] = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : v; });
+    if (r.soTBMT) { var m = String(r.soTBMT).match(MA_TBMT); r.soTBMT = m ? m[0] : String(r.soTBMT).trim(); }
+    ['giaTrung', 'giaGoiThau'].forEach(function (k) { if (r[k] != null && r[k] !== '') r[k] = soTien(r[k]); });
+    if (r.qdKQNgay) r.qdKQNgay = ngayISO(r.qdKQNgay) || '';
+    if (r.qdKQSo) { var q = String(r.qdKQSo).match(/\d+[\w\/.\-Đđ]*/); r.qdKQSo = q ? q[0] : r.qdKQSo; }
+    if (r.mst) r.mst = String(r.mst).replace(/[^\d\-]/g, '');
+    return r;
+  }
+  function ketQuaLCNT(dl) {
+    var rows = Array.isArray(dl) ? dl : String(dl || '').replace(/\r/g, '').split('\n').map(function (l) { return l.indexOf('\t') >= 0 ? l.split('\t') : [l]; });
+    // (1) Bảng: tìm dòng tiêu đề có ít nhất 2 nhãn nhận ra, trong đó có tên gói hoặc số TBMT
+    for (var h = 0; h < Math.min(rows.length, 15); h++) {
+      var cot = (rows[h] || []).map(nhanKQ), co = cot.filter(Boolean);
+      if (co.length >= 2 && (co.indexOf('ten') >= 0 || co.indexOf('soTBMT') >= 0)) {
+        var out = [];
+        for (var i = h + 1; i < rows.length; i++) { var o = {}; cot.forEach(function (k, j) { if (k && !o[k] && rows[i][j] != null && String(rows[i][j]).trim() !== '') o[k] = rows[i][j]; }); if (o.ten || o.soTBMT) out.push(chuanKQ(o)); }
+        return out.filter(function (x) { return x.ten || x.soTBMT; });
+      }
+    }
+    // (2) Nhãn - giá trị
+    var L = rows.map(function (r) { return r.map(function (c) { return c == null ? '' : String(c); }).join('\t'); }).map(function (l) { return l.trim(); }), kq = [], cur = null;
+    for (var n = 0; n < L.length; n++) {
+      var l = L[n]; if (!l) continue;
+      var m = l.match(/^([^:\t]{2,60})\s*[:\t]\s*(.*)$/), k = '', v = '';
+      if (m && (k = nhanKQ(m[1]))) v = m[2];
+      else if ((k = nhanKQ(l))) { var j = n + 1; while (j < L.length && !L[j]) j++; if (j < L.length && !nhanKQ(L[j].split(/[:\t]/)[0])) { v = L[j]; n = j; } }
+      if (!k) { if (!cur && MA_TBMT.test(l)) { cur = { soTBMT: l }; kq.push(cur); } continue; }
+      if (!cur || (k === 'soTBMT' && cur.soTBMT) || (k === 'ten' && cur.ten)) { cur = {}; kq.push(cur); }
+      if (v && !cur[k]) cur[k] = v;
+    }
+    return kq.map(chuanKQ).filter(function (x) { return x.ten || x.soTBMT; });
+  }
   function giongTen(a, b) {
     var ta = boDau(a).split(/[^a-z0-9]+/).filter(function (x) { return x.length > 1; }), tb = boDau(b).split(/[^a-z0-9]+/).filter(function (x) { return x.length > 1; });
     if (!ta.length || !tb.length) return 0;
     var sb = {}; tb.forEach(function (x) { sb[x] = 1; }); var chung = ta.filter(function (x) { return sb[x]; }).length;
     return 2 * chung / (ta.length + tb.length);
   }
-  return { LOAI: LOAI, veBang: veBang, docxText: docxText, tieuDe: tieuDe, bangGoiThau: bangGoiThau, bangTrungThau: bangTrungThau, buocLCNT: buocLCNT, tenGoiTuTrichYeu: tenGoiTuTrichYeu, ngayVBct: ngayVBct, boDau: boDau, ngayISO: ngayISO, soTien: soTien, phanLoai: phanLoai, trichQuyTac: trichQuyTac, LOI_NHAC_HE_THONG: LOI_NHAC_HE_THONG, loiNhacNguoiDung: loiNhacNguoiDung, suaOCR: suaOCR, docTuDien: docTuDien, docJson: docJson, chuanHoa: chuanHoa, ghep: ghep, giongTen: giongTen, TOI_DA_KY_TU: TOI_DA_KY_TU };
+  return { LOAI: LOAI, veBang: veBang, docxText: docxText, tieuDe: tieuDe, bangGoiThau: bangGoiThau, bangTrungThau: bangTrungThau, buocLCNT: buocLCNT, tenGoiTuTrichYeu: tenGoiTuTrichYeu, ngayVBct: ngayVBct, boDau: boDau, ngayISO: ngayISO, soTien: soTien, phanLoai: phanLoai, trichQuyTac: trichQuyTac, LOI_NHAC_HE_THONG: LOI_NHAC_HE_THONG, loiNhacNguoiDung: loiNhacNguoiDung, suaOCR: suaOCR, docTuDien: docTuDien, docJson: docJson, chuanHoa: chuanHoa, ghep: ghep, giongTen: giongTen, ketQuaLCNT: ketQuaLCNT, TOI_DA_KY_TU: TOI_DA_KY_TU };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = TrichVB;

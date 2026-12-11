@@ -112,6 +112,20 @@ test('hợp đồng quá hạn: gia hạn, công văn đôn đốc, chuyển ch�
   assert.deepEqual(p.loi, []); await p.dong();
 });
 
+test('nhập kết quả LCNT dán từ Hệ thống mạng đấu thầu: khớp tên, ghi nhà thầu, giá trúng, tình trạng', async () => {
+  const p = await moTrang();
+  await p.evaluate(async () => { await App.Store.saveMany([{ c: 'goithau', rec: { id: 'g1', ten: 'Đo đạc địa chính xã Chiềng Sơn, huyện Mộc Châu', giaGoiThau: 25e8, trangThai: 'danglcnt' } }, { c: 'goithau', rec: { id: 'g2', ten: 'Ảnh viễn thám tỉnh Sơn La', giaGoiThau: 1e9, trangThai: 'khlcnt' } }], { silent: true }); App.go('dauthau'); });
+  await p.waitForTimeout(200); await p.click('[data-kqlcnt]'); await p.waitForTimeout(200);
+  await p.fill('#kq_tx', 'Mã TBMT: IB2600123456-00\nTên gói thầu: Đo đạc địa chính xã Chiềng Sơn huyện Mộc Châu\nTên nhà thầu: Công ty TNHH Đo đạc Tây Bắc\nGiá trúng thầu: 2.350.000.000 VND\nSố quyết định phê duyệt: 812/QĐ-SNNMT\nNgày phê duyệt: 15/11/2026');
+  await p.click('.ov button.primary'); await p.waitForTimeout(300);
+  assert.equal(await p.inputValue('[data-kq-g="0"]'), 'g1');
+  await p.click('.ov button.primary'); await p.waitForTimeout(300);
+  const g = await p.evaluate(() => App.Store.get('goithau', 'g1'));
+  assert.deepEqual([g.nhaThau, g.giaTrung, g.trangThai, g.soTBMT, g.qdKQSo, g.qdKQNgay, (g.tienTrinh || []).length], ['Công ty TNHH Đo đạc Tây Bắc', 2350000000, 'cokq', 'IB2600123456-00', '812/QĐ-SNNMT', '2026-11-15', 1]);
+  assert.equal(await p.evaluate(() => App.Store.get('goithau', 'g2').nhaThau || ''), '');
+  assert.deepEqual(p.loi, []); await p.dong();
+});
+
 test('chat AI → soạn thành báo cáo (điện thoại)', async () => {
   const p = await moTrang({ ...devices['iPhone 13'] });
   await p.evaluate(async () => {

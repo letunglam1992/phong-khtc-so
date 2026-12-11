@@ -128,7 +128,7 @@
     const f = { duan: T.duan, cb: T.cb }, t = L.dtTong(f), viec = L.dtViec(f), lich = L.dtLich(f, 60);
     const daOpts = [['', 'Tất cả chương trình, dự án']].concat(S.all('duan').filter(d => S.all('goithau').some(g => g.duAnId === d.id) || S.all('hopdong').some(h => h.duAnId === d.id)).map(d => [d.id, U.trunc(d.ten, 70)]));
     const cbOpts = [['', 'Tất cả cán bộ']].concat(S.all('canbo').filter(c => c.trangThai !== 'nghi').map(c => [c.id, c.hoTen]));
-    let h = '<div class="toolbar"><select class="sel" data-fda aria-label="Chương trình, dự án">' + opt(daOpts, T.duan) + '</select><select class="sel" data-fcb aria-label="Cán bộ theo dõi">' + opt(cbOpts, T.cb) + '</select><span class="sp"></span><button class="btn" data-rep>' + ic('report', 16) + 'Lập báo cáo</button><button class="btn" data-addgt>' + ic('plus', 16) + 'Thêm gói thầu</button><button class="btn primary" data-vbd>' + ic('inbox', 16) + 'Cập nhật từ văn bản</button></div>';
+    let h = '<div class="toolbar"><select class="sel" data-fda aria-label="Chương trình, dự án">' + opt(daOpts, T.duan) + '</select><select class="sel" data-fcb aria-label="Cán bộ theo dõi">' + opt(cbOpts, T.cb) + '</select><span class="sp"></span><button class="btn" data-rep>' + ic('report', 16) + 'Lập báo cáo</button><button class="btn" data-addgt>' + ic('plus', 16) + 'Thêm gói thầu</button><button class="btn" data-kqlcnt title="Dán hoặc tải kết quả từ Hệ thống mạng đấu thầu quốc gia">' + ic('download', 16) + 'Nhập kết quả LCNT</button><button class="btn primary" data-vbd>' + ic('inbox', 16) + 'Cập nhật từ văn bản</button></div>';
     if (!t.soGT && !t.soHD) {
       root.innerHTML = h + '<div class="card">' + UI.empty('Chưa có gói thầu, hợp đồng nào', 'Thêm trực tiếp, hoặc đưa quyết định phê duyệt kế hoạch lựa chọn nhà thầu, quyết định phê duyệt kết quả, hợp đồng vào trang "Văn bản đến" để phần mềm đọc và điền sẵn thông tin.') + '</div>';
       bind(); return;
@@ -156,6 +156,7 @@
       $('[data-fcb]', root).onchange = x => { T.cb = x.target.value; A.render(); };
       $('[data-addgt]', root).onclick = () => UI.form({ coll: 'goithau', rec: { duAnId: T.duan || '', canBoId: T.cb || '' } });
       $('[data-vbd]', root).onclick = () => A.go('vanbanden');
+      $('[data-kqlcnt]', root).onclick = () => A.nhapKQLCNT();
       $('[data-rep]', root).onclick = () => { const td = U.today(); A.vs.bc = Object.assign(A.vs.bc || { kind: 'nam', n: 1, from: td.slice(0, 8) + '01', to: td, nhom: '', dv: '', secs: [] }, { type: 'dauthau', kind: 'nam', y: +td.slice(0, 4), duan: T.duan || '', cb: T.cb || '' }); A.go('baocao'); };
       A.bindGo(root);
       UI.on(root, 'click', '[data-act]', b => { const [k, v] = b.dataset.act.split(':'); if (k === 'hdopen') A.open('hopdong', v); else if (k === 'gt') goList('gt', v); });
@@ -289,5 +290,50 @@
       } }]
     });
     UI.on(m.body, 'change', 'input[type=radio]', r => { const box = r.closest('[data-ng]'), g = nhom[+box.dataset.ng]; $('[data-ten]', box).value = g.ten[+r.value].ten; });
+  };
+
+  // Nhập kết quả LCNT chép/tải từ Hệ thống mạng đấu thầu quốc gia: khớp gói thầu theo số TBMT, rồi theo tên; xem trước rồi mới ghi
+  A.nhapKQLCNT = () => {
+    const TV = typeof TrichVB !== 'undefined' ? TrichVB : null; if (!TV) return UI.toast('Thiếu bộ đọc văn bản.', 'bad');
+    const m = UI.modal({ title: 'Nhập kết quả lựa chọn nhà thầu', sub: 'Từ Hệ thống mạng đấu thầu quốc gia (muasamcong.mpi.gov.vn)', size: 'lg',
+      body: '<p class="small muted" style="margin-top:0">Mở trang kết quả LCNT của gói thầu, bôi đen toàn bộ thông tin (Ctrl A), chép (Ctrl C) rồi dán vào ô dưới; dán được nhiều gói liên tiếp. Hoặc chọn tệp Excel, CSV tải từ Hệ thống (danh sách có cột Tên gói thầu, Nhà thầu trúng thầu, Giá trúng thầu…).</p>' +
+        '<div class="fld full"><label for="kq_tx">Nội dung dán</label><textarea class="inp" id="kq_tx" rows="9" placeholder="Mã TBMT: IB26…&#10;Tên gói thầu: …&#10;Tên nhà thầu: …&#10;Giá trúng thầu: …"></textarea></div>' +
+        '<div class="gap mt"><label class="btn">' + ic('upload', 16) + 'Chọn tệp Excel, CSV<input type="file" class="sr" id="kq_f" accept=".xlsx,.xls,.csv,.txt"></label><span class="small muted" data-kq-tt></span></div>',
+      buttons: [{ label: 'Hủy', on: a => a.close() }, 'sp', { label: 'Đọc, khớp gói thầu', cls: 'primary', icon: 'search', on: () => xem(TV.ketQuaLCNT($('#kq_tx', m.body).value)) }] });
+    $('#kq_f', m.body).onchange = async x => { const f = x.target.files[0]; if (!f) return; try { let rows; if (/\.(txt)$/i.test(f.name)) rows = await f.text(); else { const wb = await UI.readWorkbook(f); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null }); } xem(TV.ketQuaLCNT(rows)); } catch (er) { UI.fail(er); } };
+    const gts = S.all('goithau').filter(g => g.trangThai !== 'huy'), soTB = v => String(v || '').toUpperCase().replace(/-\d{2}$/, '').trim();
+    const thuTu = A.OPT.ttGT.map(o => o[0]);
+    function ung(k) {   // danh sách gói thầu ứng viên, gói khớp nhất đầu tiên
+      const theoSo = k.soTBMT ? gts.filter(g => g.soTBMT && soTB(g.soTBMT) === soTB(k.soTBMT)) : [];
+      const theoTen = gts.map(g => ({ g, d: k.ten ? TV.giongTen(k.ten, g.ten) + (U.norm(g.ten) === U.norm(k.ten) ? 1 : 0) : 0 })).filter(x => x.d >= 0.35).sort((a, b) => b.d - a.d).slice(0, 6);
+      const ds = theoSo.map(g => ({ g, d: 9, so: true })).concat(theoTen.filter(x => !theoSo.includes(x.g)));
+      return { ds, chon: ds.length && (ds[0].so || ds[0].d >= 0.6) ? ds[0].g.id : '' };
+    }
+    function thayDoi(g, k) {
+      const p = { id: g.id }, ghi = [];
+      const dat = (f, v, nhan, fmt) => { if (v === '' || v == null || String(g[f] || '') === String(v)) return; p[f] = v; ghi.push(nhan + ': ' + (g[f] ? (fmt ? fmt(g[f]) : g[f]) + ' → ' : '') + (fmt ? fmt(v) : v)); };
+      dat('soTBMT', k.soTBMT, 'Số TBMT'); dat('nhaThau', k.nhaThau, 'Nhà thầu'); dat('giaTrung', k.giaTrung, 'Giá trúng', U.fmtMoney);
+      dat('qdKQSo', k.qdKQSo, 'QĐ kết quả'); dat('qdKQNgay', k.qdKQNgay, 'Ngày QĐ', U.fmtDate);
+      if (!g.giaGoiThau && k.giaGoiThau) dat('giaGoiThau', k.giaGoiThau, 'Giá gói thầu', U.fmtMoney);
+      if (k.nhaThau && thuTu.indexOf(g.trangThai || 'nhucau') < thuTu.indexOf('cokq')) { p.trangThai = 'cokq'; ghi.push('Tình trạng → Đã có kết quả LCNT'); }
+      if ((k.qdKQSo || k.qdKQNgay) && !(g.tienTrinh || []).some(x => /^Phê duyệt kết quả/.test(x.buoc))) { p.tienTrinh = (g.tienTrinh || []).concat([{ buoc: 'Phê duyệt kết quả lựa chọn nhà thầu', ngay: k.qdKQNgay || '', soVB: k.qdKQSo || '', ghiChu: 'Nhập từ Hệ thống mạng đấu thầu quốc gia' }]); ghi.push('Thêm bước tiến trình: phê duyệt kết quả'); }
+      const loi = []; if (U.num(k.giaTrung) > 0 && U.num(p.giaGoiThau || g.giaGoiThau) > 0 && U.num(k.giaTrung) > U.num(p.giaGoiThau || g.giaGoiThau)) loi.push('Giá trúng lớn hơn giá gói thầu');
+      return { p, ghi, loi };
+    }
+    function xem(ds) {
+      if (!ds.length) { $('[data-kq-tt]', m.body).textContent = 'Không đọc được gói thầu nào: kiểm tra nội dung có "Tên gói thầu" hoặc "Mã TBMT".'; return; }
+      const dong = ds.map(k => Object.assign({ k }, ung(k)));
+      const ve = () => dong.map((x, i) => { const g = x.chon && S.get('goithau', x.chon), td = g ? thayDoi(g, x.k) : null;
+        return '<tr><td>' + (i + 1) + '</td><td><b>' + e(x.k.ten || '(không có tên)') + '</b>' + (x.k.soTBMT ? '<div class="small muted">TBMT ' + e(x.k.soTBMT) + '</div>' : '') + '<div class="small">' + e(x.k.nhaThau || 'Chưa có nhà thầu') + (x.k.giaTrung ? ' · ' + U.fmtMoney(x.k.giaTrung) + ' đ' : '') + '</div></td>' +
+          '<td><select class="inp" data-kq-g="' + i + '" aria-label="Gói thầu khớp"><option value="">— Bỏ qua —</option>' + x.ds.map(o => '<option value="' + o.g.id + '"' + (o.g.id === x.chon ? ' selected' : '') + '>' + e(U.trunc(o.g.ten, 70)) + (o.so ? ' (trùng số TBMT)' : ' (' + Math.round(Math.min(1, o.d) * 100) + '%)') + '</option>').join('') + '</select>' + (!x.ds.length ? '<div class="small muted">Không tìm thấy gói thầu tên gần giống trên phần mềm.</div>' : '') + '</td>' +
+          '<td class="small">' + (td ? (td.ghi.length ? td.ghi.map(e).join('<br>') : '<span class="muted">Không có gì thay đổi</span>') + (td.loi.length ? '<div style="color:var(--bad);font-weight:600">' + ic('alert', 13) + ' ' + td.loi.map(e).join('; ') + '</div>' : '') : '<span class="muted">Không ghi</span>') + '</td></tr>'; }).join('');
+      m.body.innerHTML = '<p class="small muted" style="margin-top:0">Đọc được ' + ds.length + ' gói thầu. Kiểm tra gói thầu khớp ở cột giữa (khớp theo số TBMT, nếu không có thì theo tên); chọn "Bỏ qua" với gói không cần ghi.</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>TT</th><th>Kết quả trên Hệ thống</th><th>Gói thầu trên phần mềm</th><th>Sẽ cập nhật</th></tr></thead><tbody data-kq-b>' + ve() + '</tbody></table></div>';
+      UI.on(m.body, 'change', '[data-kq-g]', s => { dong[+s.dataset.kqG].chon = s.value; $('[data-kq-b]', m.body).innerHTML = ve(); });
+      m.setFooter([{ label: 'Hủy', on: a => a.close() }, 'sp', { label: 'Ghi kết quả', cls: 'primary', icon: 'check', on: async a => {
+        const items = []; dong.forEach(x => { const g = x.chon && S.get('goithau', x.chon); if (!g) return; const td = thayDoi(g, x.k); if (td.ghi.length) items.push({ c: 'goithau', rec: td.p }); });
+        if (!items.length) return UI.toast('Không có gói thầu nào cần cập nhật.', 'bad');
+        try { await S.saveMany(items); a.close(); UI.toast('Đã cập nhật kết quả LCNT cho ' + items.length + ' gói thầu.', 'ok'); A.render(); } catch (er) { UI.fail(er); }
+      } }]);
+    }
   };
 })(App);

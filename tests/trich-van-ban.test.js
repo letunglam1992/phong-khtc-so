@@ -378,3 +378,19 @@ Công ty cổ phần B
   assert.equal(b.ten_goi_thau, 'Xây dựng lưới địa chính xã Thử Nghiệm, tỉnh Sơn La');
   assert.equal(b.nha_thau, 'Liên danh Công ty A - Công ty cổ phần B'); assert.equal(b.ben_nhan, 'Sở Nông nghiệp và Môi trường tỉnh Sơn La');
 });
+
+test('kết quả LCNT từ Hệ thống mạng đấu thầu: dán trang chi tiết, bảng tab, mảng Excel', () => {
+  const trang = 'Thông tin chung\nMã TBMT\nIB2600123456-00\nTên gói thầu\nĐo đạc địa chính xã Chiềng Sơn, huyện Mộc Châu\nHình thức lựa chọn nhà thầu: Đấu thầu rộng rãi\nGiá gói thầu: 2.500.000.000 VND\n'
+    + 'Số quyết định phê duyệt: 812/QĐ-SNNMT\nNgày phê duyệt: 15/11/2026\nThông tin nhà thầu trúng thầu\nMã định danh\tvn0101234567\nTên nhà thầu\tCông ty TNHH Đo đạc Tây Bắc\nGiá trúng thầu\t2.350.000.000 VND\nThời gian thực hiện hợp đồng: 180 ngày\n'
+    + 'Mã TBMT: IB2600123999-00\nTên gói thầu: Ảnh viễn thám tỉnh Sơn La\nTên nhà thầu: Liên danh Viễn thám ABC\nGiá trúng thầu: 1,2 tỷ đồng\n';
+  const a = T.ketQuaLCNT(trang);
+  assert.equal(a.length, 2);
+  assert.deepEqual(a[0], { soTBMT: 'IB2600123456-00', ten: 'Đo đạc địa chính xã Chiềng Sơn, huyện Mộc Châu', hinhThuc: 'Đấu thầu rộng rãi', giaGoiThau: 2500000000, qdKQSo: '812/QĐ-SNNMT', qdKQNgay: '2026-11-15', mst: '0101234567', nhaThau: 'Công ty TNHH Đo đạc Tây Bắc', giaTrung: 2350000000, tgHD: '180 ngày' });
+  assert.equal(a[1].giaTrung, 1200000000); assert.equal(a[1].nhaThau, 'Liên danh Viễn thám ABC');
+  const bang = 'STT\tMã TBMT\tTên gói thầu\tNhà thầu trúng thầu\tGiá trúng thầu (VND)\tNgày phê duyệt\n1\tIC2600000001-00\tGói A\tCông ty A\t100.000.000\t01/12/2026\n2\t\tGói B\tCông ty B\t200000000\t2026-12-02\n\n';
+  const b = T.ketQuaLCNT(bang);
+  assert.equal(b.length, 2); assert.equal(b[0].soTBMT, 'IC2600000001-00'); assert.equal(b[1].giaTrung, 200000000); assert.equal(b[1].qdKQNgay, '2026-12-02');
+  const c = T.ketQuaLCNT([['Tên gói thầu', 'Tên nhà thầu', 'Giá trúng thầu'], ['Gói C', 'Công ty C', 350000000]]);
+  assert.deepEqual(c, [{ ten: 'Gói C', nhaThau: 'Công ty C', giaTrung: 350000000 }]);
+  assert.deepEqual(T.ketQuaLCNT('Xin chào'), []);
+});
