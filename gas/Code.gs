@@ -87,7 +87,7 @@ function props_() { return PropertiesService.getScriptProperties(); }
 function info_() {
   var p = props_(), q = docHangDoi_();
   return { ok: true, version: PHIEN_BAN_MAY_CHU, rev: Number(p.getProperty('rev') || 0), savedAt: p.getProperty('savedAt'), savedBy: p.getProperty('savedBy'),
-    ai: moTaAI_(), driveOcr: typeof Drive !== 'undefined' && !!Drive.Files, tuDong: dangBatTrigger_(), summary: tomTat_(q) };
+    ai: moTaAI_(), driveOcr: typeof Drive !== 'undefined' && !!Drive.Files, tuDong: dangBatTrigger_(), summary: tomTat_(q), kb: Number(p.getProperty('dbKb') || 0), dbMs: Number(p.getProperty('dbMs') || 0) };
 }
 
 /* ======================= 1. Đồng bộ dữ liệu theo bản ghi, tài khoản, sao lưu ======================= */
@@ -107,7 +107,14 @@ function docKho_() {
 function ghiKho_(kho, by) {
   var text = JSON.stringify(kho), f = tepDuLieu_();
   if (f) f.setContent(text); else DriveApp.createFile(TEN_TEP, text, 'application/json');
-  props_().setProperties({ rev: String(kho.rev), savedAt: new Date().toISOString(), savedBy: String(by || '') });
+  props_().setProperties({ rev: String(kho.rev), savedAt: new Date().toISOString(), savedBy: String(by || ''), dbKb: String(Math.round(text.length / 1024)) });
+}
+// Dọn dấu xóa (bản ghi đã xóa) cũ hơn GIU_DAU_XOA_NGAY ngày; nhớ bản số lớn nhất đã dọn (delCat) để máy lâu chưa đồng bộ được gửi danh sách id đầy đủ
+var GIU_DAU_XOA_NGAY = 90;
+function donDauXoa_(kho) {
+  var moc = new Date(Date.now() - GIU_DAU_XOA_NGAY * 864e5).toISOString(), doi = false;
+  Object.keys(kho.del || {}).forEach(function (c) { Object.keys(kho.del[c]).forEach(function (id) { var o = kho.del[c][id]; if (String(o.t || o.at || '') < moc) { kho.delCat = Math.max(kho.delCat || 0, o.r || 0); delete kho.del[c][id]; doi = true; } }); });
+  return doi;
 }
 function khoThanhGoi_(kho) {   // định dạng tệp sao lưu của phần mềm
   var data = {}; Object.keys(kho.recs).forEach(function (c) { data[c] = Object.keys(kho.recs[c]).map(function (id) { return kho.recs[c][id].v; }); });
@@ -134,7 +141,7 @@ function dongBo_(req, nd) {
     return { ok: true, rev: kho.rev, savedAt: props_().getProperty('savedAt') };
   }
   // syncDelta: nhận thay đổi của máy này, trả thay đổi của máy khác kể từ "since"
-  var since = Number(req.since || 0), ganDay = {}, xungDot = [], tuChoi = [], doi = false, revMoi = kho.rev + 1;
+  var t0 = Date.now(), since = Number(req.since || 0), ganDay = {}, xungDot = [], tuChoi = [], doi = false, revMoi = kho.rev + 1;
   (req.changes || []).forEach(function (ch) {
     var c = ch.c, v = ch.v; if (!c || !v || !v.id || KHONG_DONG_BO[c]) return;
     kho.recs[c] = kho.recs[c] || {};
@@ -155,13 +162,17 @@ function dongBo_(req, nd) {
     if (cu && !duocSua_(nd, x.c, cu.v, null)) { tuChoi.push({ c: x.c, id: x.id, ly: 'Không có quyền xóa bản ghi này', v: cu.v }); return; }
     if (cu && cu.r > since && String(cu.v.updatedAt || '') > String(x.at || '')) { xungDot.push({ c: x.c, id: x.id, giu: 'maychu', khacAt: cu.v.updatedAt, khacBy: cu.v.updatedBy, xoa: true }); return; }
     if (cu) delete kho.recs[x.c][x.id];
-    kho.del[x.c] = kho.del[x.c] || {}; kho.del[x.c][x.id] = { at: x.at || new Date().toISOString(), r: revMoi }; ganDay[x.c + '|' + x.id] = 1; doi = true;
+    kho.del[x.c] = kho.del[x.c] || {}; kho.del[x.c][x.id] = { at: x.at || new Date().toISOString(), r: revMoi, t: new Date().toISOString() }; ganDay[x.c + '|' + x.id] = 1; doi = true;
   });
-  if (doi) { kho.rev = revMoi; ghiKho_(kho, nd.ten); }
+  var donXoa = donDauXoa_(kho);
+  if (doi) { kho.rev = revMoi; ghiKho_(kho, nd.ten); } else if (donXoa) ghiKho_(kho, props_().getProperty('savedBy'));
   var changes = [], deletes = [];
   Object.keys(kho.recs).forEach(function (c) { Object.keys(kho.recs[c]).forEach(function (id) { var o = kho.recs[c][id]; if (o.r > since && !ganDay[c + '|' + id]) changes.push({ c: c, v: o.v }); }); });
   Object.keys(kho.del).forEach(function (c) { Object.keys(kho.del[c]).forEach(function (id) { var o = kho.del[c][id]; if (o.r > since && !ganDay[c + '|' + id]) deletes.push({ c: c, id: id, at: o.at }); }); });
-  return { ok: true, rev: kho.rev, changes: changes, deletes: deletes, conflicts: xungDot, rejected: tuChoi, user: { ten: nd.ten, vaiTro: nd.vaiTro, canBoId: nd.canBoId || '' } };
+  // Máy lâu chưa đồng bộ (dấu xóa nó cần đã bị dọn): gửi danh sách id đang có để máy tự bỏ bản ghi đã xóa
+  var ids = null; if (since > 0 && kho.delCat && since < kho.delCat) { ids = {}; Object.keys(kho.recs).forEach(function (c) { ids[c] = Object.keys(kho.recs[c]); }); }
+  var ms = Date.now() - t0; props_().setProperty('dbMs', String(ms));
+  return { ok: true, rev: kho.rev, changes: changes, deletes: deletes, ids: ids, conflicts: xungDot, rejected: tuChoi, kb: Number(props_().getProperty('dbKb') || 0), ms: ms, user: { ten: nd.ten, vaiTro: nd.vaiTro, canBoId: nd.canBoId || '' } };
 }
 
 /* ---- Tài khoản, phân quyền ---- */

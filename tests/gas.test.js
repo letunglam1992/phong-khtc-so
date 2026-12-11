@@ -133,6 +133,19 @@ test('đồng bộ theo bản ghi: hai máy, gộp thay đổi, xung đột gi�
   assert.ok(c.deletes.some(x => x.id === 'n2') && !c.changes.some(x => x.v.id === 'n2'), 'máy mới nhận lệnh xóa n2');
   assert.equal(e.post({ action: 'pull' }).payload.data.nhiemvu.length, 1, 'tải toàn bộ (định dạng sao lưu) vẫn dùng được');
 });
+test('dọn dấu xóa quá 90 ngày; máy lâu chưa đồng bộ nhận danh sách id; trả dung lượng và thời gian', () => {
+  const e = env();
+  e.post({ action: 'syncDelta', since: 0, changes: [{ c: 'nhiemvu', v: rec('n1', 'A', '2026-01-01T00:00:00Z') }, { c: 'nhiemvu', v: rec('n2', 'B', '2026-01-01T00:00:00Z') }] });
+  e.post({ action: 'syncDelta', since: 1, deletes: [{ c: 'nhiemvu', id: 'n2', at: '2026-02-01T00:00:00Z' }] });
+  const f = e.files.find(x => x.name === 'khtc-so-son-la-du-lieu.json' && !x.trashed); const kho = JSON.parse(f.content);
+  kho.del.nhiemvu.n2.t = '2020-01-01T00:00:00.000Z'; f.content = JSON.stringify(kho);
+  const r = e.post({ action: 'syncDelta', since: 1 });
+  assert.ok(!JSON.parse(f.content).del.nhiemvu.n2, 'đã dọn dấu xóa cũ');
+  assert.deepEqual(r.ids.nhiemvu, ['n1'], 'máy cũ nhận danh sách id để tự bỏ n2');
+  assert.ok(r.kb >= 0 && typeof r.ms === 'number');
+  assert.equal(e.post({ action: 'syncDelta', since: r.rev }).ids, null, 'máy đã cập nhật: không gửi danh sách id');
+  assert.ok('kb' in e.post({ action: 'info' }));
+});
 test('tài khoản: tạo, đăng nhập, phân quyền cán bộ / chỉ xem, phiên giả bị từ chối', () => {
   const e = env();
   assert.match(e.post({ action: 'userSet', tenDN: 'kien', ten: 'Trịnh Trung Kiên', vaiTro: 'canbo', canBoId: 'cb_kien', matKhau: 'ngan' }).error, /ít nhất 8/);
