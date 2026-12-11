@@ -501,10 +501,27 @@ var TrichVB = (function () {
   /* ---------- Đọc, chuẩn hóa kết quả ---------- */
   function docJson(text) {
     var s = String(text || '').replace(/```(?:json)?/gi, '').trim(), a = s.indexOf('{'), b = s.lastIndexOf('}');
-    if (a < 0 || b <= a) throw new Error('AI không trả về JSON');
+    if (a < 0) throw new Error('AI không trả về JSON');
+    if (b <= a) return JSON.parse(vaJson(s.slice(a).replace(/[“”]/g, '"')));
     var j = s.slice(a, b + 1);
     try { return JSON.parse(j); }
-    catch (e) { return JSON.parse(j.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"')); }
+    catch (e) { }
+    try { return JSON.parse(j.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"')); }
+    catch (e) { return JSON.parse(vaJson(s.slice(a).replace(/[“”]/g, '"'))); }
+  }
+  // Vá JSON hỏng thường gặp: xuống dòng trong chuỗi, bị cắt giữa chừng (hết token) → đóng chuỗi, bỏ cặp khóa dở, đóng ngoặc
+  function vaJson(j) {
+    var out = '', st = [], inS = false, esc = false, dauChuoi = 0, i, ch;
+    for (i = 0; i < j.length; i++) {
+      ch = j.charAt(i);
+      if (inS) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inS = false; else if (ch === '\n' || ch === '\r' || ch === '\t') { out += ch === '\t' ? '\\t' : '\\n'; continue; } out += ch; continue; }
+      if (ch === '"') { inS = true; dauChuoi = out.length; } else if (ch === '{') st.push('}'); else if (ch === '[') st.push(']'); else if (ch === '}' || ch === ']') { if (!st.length) break; st.pop(); }
+      out += ch; if (!st.length && (ch === '}' || ch === ']')) return out.replace(/,\s*([}\]])/g, '$1');
+    }
+    if (inS) out = out.slice(0, dauChuoi);   // chuỗi bị cắt dở (vd. số tiền thiếu chữ số) → bỏ hẳn, không giữ giá trị sai
+    out = out.replace(/\s+$/, '');
+    for (var k = 0; k < 3; k++) out = out.replace(/,\s*"[^"]*"\s*:?\s*$/, '').replace(/[,:]\s*$/, '').replace(/\{\s*"[^"]*"\s*:?\s*$/, '{');
+    return (out + st.reverse().join('')).replace(/,\s*([}\]])/g, '$1');
   }
   var TRUONG_TIEN = { goi_thau: ['gia_goi_thau'], ket_qua: ['gia_trung_thau', 'gia_goi_thau'], hop_dong: ['gia_tri', 'tam_ung', 'bao_lanh_thuc_hien'], thuong_thao: ['gia_du_thau', 'gia_sau_thuong_thao'], dat_hang: ['gia_tri'], phu_luc: ['gia_tri_dieu_chinh'], nghiem_thu: ['gia_tri', 'gia_tri_hop_dong'], hoa_don: ['cong_tien_hang', 'tien_thue', 'tong_thanh_toan'], thanh_ly: ['gia_tri_quyet_toan', 'da_thanh_toan', 'con_phai_thanh_toan', 'thu_hoi', 'gia_tri_hop_dong'], du_toan: ['tong_so_tien'] };
   var TRUONG_NGAY = { hop_dong: ['ngay_ky', 'ngay_bat_dau', 'ngay_ket_thuc', 'bao_lanh_thuc_hien_den'], phu_luc: ['gia_han_den'], thuong_thao: ['ngay_ket_thuc'], nghiem_thu: ['tu_ngay', 'den_ngay'], hoa_don: ['ngay'] };

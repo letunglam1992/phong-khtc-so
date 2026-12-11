@@ -71,6 +71,16 @@ test('bóc tách quy tắc: hợp đồng', () => {
   assert.equal(r.hop_dong.gia_tri, 1500000000);
   assert.equal(r.hop_dong.tam_ung, 300000000);
 });
+test('đọc JSON AI bị cắt giữa chừng (hết token), có xuống dòng trong chuỗi', () => {
+  let j = T.docJson('{"loai":"hop_dong","trich_yeu":"Hợp đồng\ntư vấn","hop_dong":{"so_hop_dong":"15/2026","gia_tri":"1.500.000.000 đồng","nha_th');
+  assert.equal(T.docJson('{"loai":"hop_dong","hop_dong":{"so_hop_dong":"15","gia_tri":"1.500.0').hop_dong.gia_tri, undefined, 'số tiền bị cắt dở thì bỏ');
+  assert.equal(j.loai, 'hop_dong'); assert.equal(j.trich_yeu, 'Hợp đồng\ntư vấn'); assert.equal(j.hop_dong.so_hop_dong, '15/2026'); assert.ok(!('nha_th' in j.hop_dong));
+  j = T.docJson('Kết quả: {"loai":"goi_thau","goi_thau":{"ten":"Gói 1","gia_goi_thau":"2 tỷ", "ds":["a","b');
+  assert.deepEqual(j.goi_thau.ds, ['a'], 'phần tử bị cắt dở thì bỏ'); assert.equal(j.goi_thau.gia_goi_thau, '2 tỷ');
+  j = T.docJson('{"loai":"khac","so_van_ban":');
+  assert.equal(j.loai, 'khac');
+  assert.throws(() => T.docJson('Xin lỗi, tôi không đọc được'), /JSON/);
+});
 test('đọc JSON AI có rào ``` và dấu phẩy thừa; ghép bổ sung từ quy tắc', () => {
   const ai = T.docJson('Đây là kết quả:\n```json\n{"loai":"hop_dong","so_van_ban":null,"hop_dong":{"so_hop_dong":"15/2026/HĐ-TV","gia_tri":"1.500.000.000 đồng","nha_thau":null,},}\n```');
   const g = T.ghep(ai, T.trichQuyTac(HD));

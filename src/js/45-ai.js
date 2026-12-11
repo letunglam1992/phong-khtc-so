@@ -24,12 +24,13 @@
       if (!c.url) AI.duongDi = 'gas';
       const hm = AI.hanMuc();
       if (o.tinh !== false) { if (hm.het) throw Object.assign(new Error('Hạn mức Workers AI miễn phí hôm nay đã hết — AI tạm dừng đến ngày mai.'), { hanMuc: true }); if (hm.chan) throw Object.assign(new Error('Đã dùng hết ' + hm.toiDa + ' lượt gọi AI hôm nay trên trình duyệt này.'), { hanMuc: true }); }
+      messages = AI.gonLai(messages, o.toiDaKyTu || 40000);
       const body = { messages, max_tokens: o.max_tokens || 1200 }; if (c.model) body.model = c.model;
       const op = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'omit', cache: 'no-store' };
       if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) op.signal = AbortSignal.timeout(o.timeout || 60000);
       let r, d;
       const quaMayChu = async ly => {   // dự phòng: gọi AI qua máy chủ Apps Script (không bị chặn CORS)
-        const j = await A.VBD.gas({ action: 'aiChat', messages, max_tokens: o.max_tokens || 1200 }).catch(er => { throw new Error(ly + ' Gọi qua máy chủ Apps Script cũng lỗi: ' + er.message); });
+        const hc = o.timeout || 60000, j = await Promise.race([A.VBD.gas({ action: 'aiChat', messages, max_tokens: o.max_tokens || 1200 }), new Promise((_, no) => setTimeout(() => no(new Error('AI không phản hồi kịp (quá ' + Math.round(hc / 1000) + ' giây).')), hc + 15000))]).catch(er => { throw new Error(ly + (ly ? ' Gọi qua máy chủ Apps Script cũng lỗi: ' : '') + er.message); });
         AI.duongDi = 'gas'; if (o.tinh !== false) { const v = docHM(); v.so++; ghiHM(v); }
         return { text: AiTI.layNoiDung(j.text), model: j.model || '', tenMoHinh: (/^@cf\//.test(j.model || '') ? String(j.model).replace(/^@cf\/[^/]+\//, '') + ' · ' : '') + 'qua máy chủ Apps Script' };
       };
@@ -58,6 +59,13 @@
       if (!r.ok || !text) { if (r.status === 429) { const v = docHM(); v.het = true; ghiHM(v); } throw Object.assign(new Error(giaiThich(r.status, d.error ? String(d.error.message || d.error) : (r.ok ? 'mô hình không trả nội dung' : ''))), { status: r.status }); }
       if (o.tinh !== false) { const v = docHM(); v.so++; ghiHM(v); }
       return { text, model: d.model || c.model || '', tenMoHinh: String(d.model || c.model || '').replace(/^@cf\/[^/]+\//, '') };
+    },
+    // Giữ tổng độ dài hội thoại trong giới hạn mô hình: cắt bớt các tin cũ trước, rồi tin dài nhất (giữ lời nhắc hệ thống)
+    gonLai(messages, toiDa) {
+      const ds = messages.map(m => Object.assign({}, m, { content: String(m.content == null ? '' : m.content) })), tong = () => ds.reduce((s, m) => s + m.content.length, 0);
+      for (let i = 1; i < ds.length - 1 && tong() > toiDa; i++) if (ds[i].role !== 'system') { ds.splice(i, 1); i--; }
+      while (tong() > toiDa) { const m = ds.filter(x => x.role !== 'system').sort((a, b) => b.content.length - a.content.length)[0] || ds[0], du = tong() - toiDa; if (m.content.length <= 2000) break; m.content = m.content.slice(0, Math.max(2000, m.content.length - du - 60)) + '\n… (đã cắt bớt do quá dài)'; }
+      return ds;
     },
     async kiemTra() { const r = await AI.goi([{ role: 'user', content: 'Chỉ trả lời đúng một từ: OK' }], { max_tokens: 32, tinh: false, timeout: 30000 }); return 'Kết nối được Workers AI' + (r.tenMoHinh ? ' · mô hình ' + r.tenMoHinh : ''); }
   };

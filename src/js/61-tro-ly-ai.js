@@ -90,7 +90,7 @@ Quy tắc bắt buộc:
     if (!nguon.length) return tra({ thongBao: 'Phần mềm chưa có số liệu liên quan đến câu hỏi. Hãy nhập dự toán, giải ngân, gói thầu, hợp đồng… hoặc hỏi cách khác (ví dụ: "giải ngân", "hợp đồng sắp hết hạn").', loi: true });
     if (!A.AI.coSan()) return tra({ thongBao: 'Trợ lý AI chưa được cấu hình (bấm biểu tượng bánh răng để nhập địa chỉ Worker). Dưới đây là các đoạn dữ liệu liên quan nhất.' });
     dangHoi = true; gui.disabled = true; ve();
-    const truoc = ds.slice(0, -1).filter(t => t.vai === 'nguoi' || t.traLoi).slice(-4).map(t => ({ role: t.vai === 'nguoi' ? 'user' : 'assistant', content: t.vai === 'nguoi' ? t.noiDung : t.traLoi }));
+    const truoc = ds.slice(0, -1).filter(t => t.vai === 'nguoi' || t.traLoi).slice(-4).map(t => ({ role: t.vai === 'nguoi' ? 'user' : 'assistant', content: U.trunc(t.vai === 'nguoi' ? t.noiDung : t.traLoi, 1500) }));
     const user = 'ĐOẠN DỮ LIỆU (trích từ phần mềm ngày ' + U.fmtDate(U.today()) + '):\n' + nguon.map((x, i) => '[' + (i + 1) + '] ' + x.tieuDe + '\n' + x.noiDung).join('\n\n') + '\n\nCÂU HỎI: ' + cauHoi;
     try { const r = await A.AI.goi([{ role: 'system', content: CHI_DAN }].concat(truoc).concat([{ role: 'user', content: user }]), { max_tokens: 1200 }); tra({ traLoi: r.text, mh: r.tenMoHinh }); }
     catch (er) { tra({ thongBao: 'Không gọi được AI: ' + er.message + '. Dưới đây là các đoạn dữ liệu liên quan nhất.', loi: true }); }
