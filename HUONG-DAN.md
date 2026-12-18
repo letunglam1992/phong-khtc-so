@@ -166,6 +166,14 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
 - **Khôi phục dữ liệu như một ngày**: thẻ *Sao lưu trên Google Drive* → ô *Xem lại, khôi phục dữ liệu như ngày* → chọn ngày → *Mở bản sao lưu*. Phần mềm lấy bản đúng ngày, không có thì bản gần nhất trước ngày đó (báo rõ ngày của bản dùng), mở màn so sánh để khôi phục toàn bộ hoặc từng nhóm (ví dụ chỉ hợp đồng, chỉ dự toán năm 2026).
 - **Mã bí mật**: lần đầu sửa dòng `var MA_BI_MAT = '…'` rồi triển khai; lần gọi đầu tiên mã được lưu vào Cài đặt dự án → Thuộc tính tập lệnh `MA_BI_MAT`. Các lần cập nhật Code.gs sau chỉ cần **dán đè cả tệp**, không phải sửa dòng này. Muốn đổi mã: sửa Thuộc tính tập lệnh, hoặc sửa dòng trong Code.gs (dòng đã sửa ghi đè mã đã lưu).
 - **Nâng cấp từ bản 2**: dán Code.gs bản 3, Triển khai → Quản lý → Sửa → *Phiên bản mới*; chạy lại `caiDatVanBanDen` một lần để bật sao lưu hằng ngày. Dữ liệu đồng bộ cũ được chuyển sang dạng theo bản ghi tự động.
+- **Máy không kết nối, không đồng bộ được** (ví dụ dùng máy ở nhà):
+  1. Mở địa chỉ Web App trên trình duyệt của chính máy đó. Đúng thì thấy `{"ok":true,"service":"khtc-so-son-la",…}`.
+  2. Hiện *Page Not Found* (lỗi 404): địa chỉ sai hoặc bản triển khai đã bị lưu trữ, xóa. Vào Apps Script → Triển khai → Quản lý triển khai, chép **URL ứng dụng web** (đuôi `/exec`) của bản đang hoạt động; địa chỉ trên các máy phải giống hệt nhau.
+  3. Hiện trang đăng nhập Google: sửa triển khai, *Người có quyền truy cập* chọn **Bất kỳ ai**, *Thực thi dưới tên* chọn **Tôi**.
+  4. Trang mở được mà phần mềm vẫn báo lỗi: mạng, tường lửa có thể chặn `script.google.com`.
+  5. Mỗi máy phải **đăng nhập riêng** (tài khoản cán bộ hoặc mã quản trị); chỉ dán địa chỉ thì chưa đồng bộ.
+  Ô địa chỉ có cảnh báo ngay khi gõ (địa chỉ thử nghiệm `/dev`, thiếu `/exec`, không phải Apps Script); bấm *Đăng nhập* hoặc *Đồng bộ ngay* lỗi thì dòng **Lỗi kết nối gần nhất** ghi rõ nguyên nhân và cách xử lý.
+- **Cập nhật Code.gs luôn dùng *Sửa → Phiên bản mới***. Bấm *Triển khai mới* sẽ sinh địa chỉ khác, mọi máy đang dùng địa chỉ cũ mất kết nối.
 
 ## 4i. Các chức năng bổ sung (tháng 11/2026)
 
@@ -351,6 +359,8 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
 **AI ổn định hơn**: kết quả AI bị cắt giữa chừng (hết lượt chữ) vẫn đọc được phần đầy đủ; giá trị bị cắt dở (ví dụ số tiền thiếu chữ số) được bỏ, không ghi sai. Hội thoại quá dài tự cắt bớt phần cũ. Gọi AI qua máy chủ Apps Script có thời gian chờ, không treo.
 
 **Điện thoại màn hình nhỏ (360px)**: thanh đầu trang vẫn một hàng; nút giao diện sáng/tối chuyển xuống chân menu bên. Liên kết trong nội dung có vùng bấm lớn hơn.
+
+**Sửa lỗi (18/12/2026)**: các nút *Đăng nhập*, *Lưu, kết nối*, *Đồng bộ ngay*, *Đăng xuất*, *Đổi mật khẩu* ở thẻ Máy chủ không phản hồi từ khi trang Thiết lập chia nhóm thu gọn; đã sửa. Máy nào trước đây bấm không được thì tải lại trang (Ctrl F5) rồi đăng nhập lại. Xử lý khi không kết nối được: xem mục 4h.
 
 **Cập nhật máy chủ**: các chức năng đồng bộ, báo cáo tháng/quý cần dán lại `gas/Code.gs` bản mới vào Apps Script → Triển khai → Quản lý triển khai → Sửa → Phiên bản mới.
 
