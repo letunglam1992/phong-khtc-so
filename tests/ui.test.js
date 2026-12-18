@@ -186,3 +186,53 @@ test('Thiết lập máy chủ: quản lý thấy danh sách tài khoản, nút 
   assert.deepEqual(p.loi, []);
   await p.dong();
 });
+
+test('Thiết lập máy chủ: nút Kiểm tra kết nối báo 404, Code.gs cũ, kết nối tốt', async () => {
+  const p = await moTrang(); let traVe = null;
+  await p.route('https://script.google.com/**', r => traVe(r));
+  const tra = (status, body) => r => r.fulfill({ status, contentType: status === 200 ? 'application/json' : 'text/html', headers: { 'access-control-allow-origin': '*' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  await p.evaluate(() => App.go('thietlap')); await p.click('[data-tln="maychu"] summary');
+  const thu = async (fn, mau) => {
+    traVe = fn; await p.fill('#mc_url', 'https://script.google.com/macros/s/ABC/exec'); await p.click('[data-mc="kiemtra"]');
+    await p.waitForSelector('[data-mc-kt]'); const t = await p.textContent('[data-mc-kt]'); assert.match(t, mau); return p.getAttribute('[data-mc-kt]', 'class');
+  };
+  assert.match(await thu(tra(404, 'Page Not Found'), /lỗi 404/), /bad/);
+  assert.match(await thu(tra(200, { ok: true, service: 'khtc-so-son-la', version: 3 }), /Code\.gs trên Apps Script là bản cũ/), /warn/);
+  assert.match(await thu(tra(200, { ok: true, service: 'khac' }), /Web App khác/), /bad/);
+  assert.match(await thu(tra(200, { ok: true, service: 'khtc-so-son-la', version: 3, capNhat: '2099-01-01', daDatMa: true }), /Kết nối tốt/), /ok/);
+  assert.deepEqual(p.loi.filter(x => !/status of 404/.test(x)), []);
+  await p.dong();
+});
+
+// Nút "mồ côi": sự kiện gắn vào khung chứa rồi các thẻ bị chuyển ra khỏi khung (như nhomThietLap) → bấm không có tác dụng
+test('mọi trang, thẻ: không có sự kiện gắn vào khung đã bị chuyển hết nội dung ra ngoài', async () => {
+  const c = await b.newContext({ viewport: { width: 1360, height: 860 } });
+  await c.addInitScript(() => {
+    window.__ng = []; const goc = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (t, f, o) { if (this instanceof Element && /click|change|input/.test(t)) window.__ng.push({ el: this, con: this.querySelectorAll('*').length }); return goc.call(this, t, f, o); };
+  });
+  const p = await c.newPage(); p.loi = []; p.on('pageerror', e => p.loi.push('PAGEERR ' + e.message));
+  await p.route('https://script.google.com/**', r => {
+    const j = JSON.parse(r.request().postData() || '{}');
+    const kq = { userList: { ok: true, users: [{ tenDN: 'a', ten: 'A', vaiTro: 'canbo' }] }, remindGet: { ok: true, state: {} }, backupList: { ok: true, items: [] } }[j.action] || { ok: true, rev: 1, recs: [], del: [] };
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(kq) });
+  });
+  await p.goto(URL); await p.waitForSelector('.nav-item'); await napMau(p);
+  await p.evaluate(() => App.Store.setCfg({ syncUrl: 'https://script.google.com/macros/s/ABC/exec', syncKey: 'k', dbTuDong: false }));
+  const moCoi = [], kiem = async ten => {
+    await p.evaluate(() => document.querySelectorAll('#content details').forEach(d => { d.open = true; })); await p.waitForTimeout(250);
+    const ds = await p.evaluate(() => { const r = window.__ng.filter(x => !x.el.isConnected && x.con > 0 && x.el.querySelectorAll('*').length < x.con).map(x => x.el.tagName + '.' + x.el.className); window.__ng = []; return r; });
+    if (ds.length) moCoi.push(ten + ': ' + ds.join(', '));
+  };
+  const routes = await p.$$eval('.nav-item', e => e.map(x => x.dataset.r));
+  for (const r of routes) {
+    await p.evaluate(r => { window.__ng = []; App.go(r); }, r); await kiem(r);
+    const n = await p.evaluate(() => document.querySelectorAll('#content .tabs [role=tab], #content .tabs button').length);
+    for (let i = 0; i < n; i++) {
+      const t = await p.evaluate(i => { window.__ng = []; const x = document.querySelectorAll('#content .tabs [role=tab], #content .tabs button')[i]; if (!x) return null; x.click(); return x.innerText.trim(); }, i);
+      if (t) await kiem(r + '/' + t);
+    }
+  }
+  assert.deepEqual(moCoi.concat(p.loi), []);
+  await c.close();
+});

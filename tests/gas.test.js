@@ -243,3 +243,12 @@ test('báo cáo tháng, quý: kỳ báo cáo, thứ Hai đầu tháng/đầu qu�
   assert.match(bc.html, /hợp đồng quý IV năm 2026/); assert.match(bc.html, /phát sinh trong quý/);
   assert.equal(NV.baoCaoTuan(t, { today: '2026-12-14' }).tenTep, 'bao-cao-tuan-2026-12-07-den-2026-12-13.doc');
 });
+
+test('doGet: trả ngày cập nhật Code.gs trùng ngày phần mềm cần', () => {
+  const fs = require('fs'), path = require('path');
+  const gs = fs.readFileSync(path.join(__dirname, '../gas/Code.gs'), 'utf8'), js = fs.readFileSync(path.join(__dirname, '../src/js/62-dong-bo.js'), 'utf8');
+  const may = (gs.match(/var CAP_NHAT_MAY_CHU = '([\d-]+)'/) || [])[1], can = (js.match(/CAP_NHAT_CAN: '([\d-]+)'/) || [])[1];
+  assert.ok(may && can, 'có cả hai hằng ngày cập nhật');
+  assert.ok(may >= can, 'Code.gs (' + may + ') phải mới hơn hoặc bằng ngày phần mềm cần (' + can + ')');
+  assert.match(gs, /function doGet\(\)[^\n]*capNhat: CAP_NHAT_MAY_CHU/);
+});

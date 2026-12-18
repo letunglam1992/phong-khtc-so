@@ -32,6 +32,7 @@ function maBiMat_() {
 }
 var APP_ID = 'khtc-so-son-la';
 var PHIEN_BAN_MAY_CHU = 3;
+var CAP_NHAT_MAY_CHU = '2026-12-18';                   // ngày cập nhật Code.gs: phần mềm so với ngày cần để nhắc triển khai lại
 var TEN_TEP = 'khtc-so-son-la-du-lieu.json';          // dữ liệu đồng bộ (giữ tên cũ để tương thích phiên bản 1)
 var TEN_TEP_HANG_DOI = 'khtc-so-van-ban-den.json';     // hàng đợi văn bản đến
 var TEN_THU_MUC_VB = 'KHTC_So_VAN_BAN_DEN';            // thư mục nhận văn bản (tự tạo nếu chưa chọn)
@@ -81,12 +82,12 @@ function doPost(e) {
     try { lock.releaseLock(); } catch (x) {}
   }
 }
-function doGet() { return out_({ ok: true, service: APP_ID, version: PHIEN_BAN_MAY_CHU, note: 'Dùng POST từ phần mềm.' }); }
+function doGet() { var coMa = false; try { coMa = !!maBiMat_(); } catch (x) {} return out_({ ok: true, service: APP_ID, version: PHIEN_BAN_MAY_CHU, capNhat: CAP_NHAT_MAY_CHU, daDatMa: coMa, note: 'Dùng POST từ phần mềm.' }); }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function props_() { return PropertiesService.getScriptProperties(); }
 function info_() {
   var p = props_(), q = docHangDoi_();
-  return { ok: true, version: PHIEN_BAN_MAY_CHU, rev: Number(p.getProperty('rev') || 0), savedAt: p.getProperty('savedAt'), savedBy: p.getProperty('savedBy'),
+  return { ok: true, version: PHIEN_BAN_MAY_CHU, capNhat: CAP_NHAT_MAY_CHU, rev: Number(p.getProperty('rev') || 0), savedAt: p.getProperty('savedAt'), savedBy: p.getProperty('savedBy'),
     ai: moTaAI_(), driveOcr: typeof Drive !== 'undefined' && !!Drive.Files, tuDong: dangBatTrigger_(), summary: tomTat_(q), kb: Number(p.getProperty('dbKb') || 0), dbMs: Number(p.getProperty('dbMs') || 0) };
 }
 

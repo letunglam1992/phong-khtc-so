@@ -20,6 +20,27 @@
     LAY_URL: 'Vào Apps Script → Triển khai → Quản lý triển khai, chép "URL ứng dụng web" (đuôi /exec) của bản đang hoạt động, dán vào ô trên. Máy khác đang chạy được thì so địa chỉ hai máy phải giống hệt.',
     GOI_Y: 'Mở địa chỉ Web App trên trình duyệt của máy này: phải thấy {"ok":true,"service":"khtc-so-son-la",…}. Hiện "Page Not Found": địa chỉ sai hoặc bản triển khai đã bị lưu trữ, xóa. Hiện trang đăng nhập Google: sửa triển khai, "Người có quyền truy cập" chọn "Bất kỳ ai". Trang mở được: mạng, tường lửa có thể đang chặn script.google.com.',
     baoLoi: msg => { MC.loi = msg; return new Error(msg); },
+    CAP_NHAT_CAN: '2026-12-18',   // trùng CAP_NHAT_MAY_CHU trong gas/Code.gs; tăng khi phần mềm cần Code.gs mới
+    kt: null,                     // kết quả nút "Kiểm tra kết nối" gần nhất {cls, msg}
+    // Kiểm tra địa chỉ Web App bằng GET (không cần đăng nhập): bản triển khai còn không, đúng máy chủ không, Code.gs mới chưa, đã đặt mã bí mật chưa
+    async kiemTra(url) {
+      url = (url == null ? MC.url() : url).trim();
+      if (!url) return { cls: 'bad', msg: 'Chưa nhập địa chỉ Web App.' };
+      const cb = MC.canhBaoUrl(url); if (cb && !/thường kết thúc/.test(cb)) return { cls: 'bad', msg: cb };
+      let r;
+      try { r = await fetch(url, { method: 'GET', redirect: 'follow', credentials: 'omit', cache: 'no-store' }); }
+      catch (er) { return { cls: 'bad', msg: navigator.onLine === false ? 'Máy đang mất mạng.' : 'Không kết nối được (' + (er.message || er) + '). ' + MC.GOI_Y }; }
+      if (r.status === 404) return { cls: 'bad', msg: 'Không tìm thấy bản triển khai Apps Script (lỗi 404): địa chỉ sai hoặc bản triển khai đã bị lưu trữ, xóa. ' + MC.LAY_URL };
+      if (!r.ok) return { cls: 'bad', msg: 'Máy chủ trả mã ' + r.status + '. ' + MC.GOI_Y };
+      let j; try { j = await r.json(); } catch (x) { return { cls: 'bad', msg: 'Địa chỉ không trả dữ liệu của phần mềm (có thể là trang đăng nhập Google). Sửa triển khai: "Người có quyền truy cập" chọn "Bất kỳ ai", "Thực thi dưới tên" chọn "Tôi".' }; }
+      if (!j || j.service !== A.APP_ID) return { cls: 'bad', msg: 'Địa chỉ này là một Web App khác, không phải máy chủ của Phòng KH-TC số (khtc-so-son-la).' };
+      const ds = [];
+      if (j.daDatMa === false) ds.push('Máy chủ chưa đặt mã bí mật: sửa dòng MA_BI_MAT trong Code.gs (hoặc Thuộc tính tập lệnh MA_BI_MAT) rồi triển khai phiên bản mới.');
+      if (!j.capNhat || j.capNhat < MC.CAP_NHAT_CAN) ds.push('Code.gs trên Apps Script là bản cũ' + (j.capNhat ? ' (ngày ' + U.fmtDate(j.capNhat) + ')' : '') + '; phần mềm cần bản từ ngày ' + U.fmtDate(MC.CAP_NHAT_CAN) + ': dán lại gas/Code.gs, Triển khai → Quản lý triển khai → Sửa → Phiên bản mới.');
+      if (ds.length) return { cls: 'warn', msg: 'Kết nối được máy chủ. ' + ds.join(' ') };
+      MC.loi = '';
+      return { cls: 'ok', msg: 'Kết nối tốt: máy chủ phiên bản ' + j.version + ', Code.gs ngày ' + U.fmtDate(j.capNhat) + '.' + (MC.nguoiDung() ? '' : ' Bước tiếp theo: đăng nhập bằng tài khoản cán bộ hoặc mã quản trị.') };
+    },
     canhBaoUrl: u => {
       u = (u == null ? MC.url() : u).trim(); if (!u) return '';
       if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u) && !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(u)) return 'Địa chỉ này không phải Web App của Google Apps Script (phải bắt đầu bằng https://script.google.com/).';
@@ -148,13 +169,15 @@
   function mcCanhBao(url) {
     const cb = MC.canhBaoUrl(url);
     return (cb ? '<div class="note bad mt small">' + e(cb) + '</div>' : '') +
-      (MC.loi ? '<div class="note bad mt small"><b>Lỗi kết nối gần nhất:</b> ' + e(MC.loi) + '</div>' : '') +
+      (MC.kt ? '<div class="note ' + MC.kt.cls + ' mt small" data-mc-kt><b>Kiểm tra kết nối:</b> ' + e(MC.kt.msg) + '</div>' : '') +
+      (MC.loi && !(MC.kt && MC.kt.cls === 'ok') ? '<div class="note bad mt small"><b>Lỗi kết nối gần nhất:</b> ' + e(MC.loi) + '</div>' : '') +
       '<div class="small muted mt">Lưu ý: khi cập nhật Code.gs chỉ dùng <b>Triển khai → Quản lý triển khai → Sửa → Phiên bản mới</b> để giữ nguyên địa chỉ. Bấm "Triển khai mới" sẽ sinh địa chỉ khác, mọi máy đang dùng địa chỉ cũ mất kết nối.</div>';
   }
   function theMayChu() {
     const c = S.cfg, u = MC.nguoiDung(), cg = MC.choGui(), xd = c.dbXungDot || [], tc = c.dbTuChoi || [];
     return '<div class="card" data-mc><div class="card-h"><h3>Máy chủ, đăng nhập, đồng bộ</h3><div class="sub">Google Apps Script (gas/Code.gs bản 3): đồng bộ nhiều máy theo từng bản ghi, văn bản đến, sao lưu Drive</div></div><div class="card-b">' +
       '<div class="fld"><label for="mc_url">Địa chỉ Web App</label><input class="inp" id="mc_url" value="' + e(c.syncUrl || '') + '" placeholder="https://script.google.com/macros/s/…/exec"></div>' +
+      '<div class="gap mt"><button class="btn sm" data-mc="kiemtra">' + ic('check', 15) + 'Kiểm tra kết nối</button><span class="small muted">Thử địa chỉ Web App, không cần đăng nhập</span></div>' +
       '<div data-mc-cb>' + mcCanhBao() + '</div>' +
       (u ? '<div class="note ok mt" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">Đang dùng: <b>' + e(u.ten) + '</b> — ' + e(VAI[u.vaiTro] || u.vaiTro) + (u.quanTri ? ' (mã quản trị)' : '') + (u.canBoId ? ' · cán bộ ' + e(Sc.refName('canbo', u.canBoId)) : '') + '</span>' + (c.mcToken ? '<button class="btn sm" data-mc="pass">Đổi mật khẩu</button>' : '') + '<button class="btn sm" data-mc="out">Đăng xuất</button></div>' :
         '<div class="seg mt" role="tablist"><button data-cach="tk" class="' + ((A.vs.mcCach || 'tk') === 'tk' ? 'on' : '') + '">Tài khoản cán bộ</button><button data-cach="ma" class="' + (A.vs.mcCach === 'ma' ? 'on' : '') + '">Mã quản trị</button></div>' +
@@ -248,13 +271,14 @@
     if (cu) cu.replaceWith(div); else root.appendChild(div);
     $$('[data-cach]', div).forEach(b => b.onclick = () => { A.vs.mcCach = b.dataset.cach; A.render(); });
     const oUrl = $('#mc_url', div), oCb = $('[data-mc-cb]', div);
-    if (oUrl && oCb) oUrl.addEventListener('input', () => { oCb.innerHTML = mcCanhBao(oUrl.value); });
+    if (oUrl && oCb) oUrl.addEventListener('input', () => { MC.kt = null; oCb.innerHTML = mcCanhBao(oUrl.value); });
     const luuUrl = async () => { const u = $('#mc_url').value.trim(); if (u !== (S.cfg.syncUrl || '')) await S.setCfg({ syncUrl: u, dbRev: null, dbAt: null }); };
     // gắn vào từng thẻ (không gắn vào div): nhomThietLap() chuyển các thẻ sang nhóm khác, div không còn trên trang
     Array.from(div.children).forEach(the => UI.on(the, 'click', '[data-mc]', async b => {
       const k = b.dataset.mc; if (!k) return; // thẻ ngoài cùng cũng mang data-mc: bấm vào ô nhập không được vẽ lại trang
       try {
-        if (k === 'login') {
+        if (k === 'kiemtra') { b.disabled = true; await luuUrl(); MC.kt = await MC.kiemTra(); }
+        else if (k === 'login') {
           await luuUrl();
           const j = await MC.goi({ action: 'login', tenDN: $('#mc_tdn').value.trim(), matKhau: $('#mc_mk').value });
           await S.setCfg({ mcToken: j.token, mcUser: j.user, syncKey: '', dbRev: null }); apVaiTro();
