@@ -360,7 +360,7 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
 
 **Điện thoại màn hình nhỏ (360px)**: thanh đầu trang vẫn một hàng; nút giao diện sáng/tối chuyển xuống chân menu bên. Liên kết trong nội dung có vùng bấm lớn hơn.
 
-**Sửa lỗi (18/12/2026)**: các nút *Đăng nhập*, *Lưu, kết nối*, *Đồng bộ ngay*, *Đăng xuất*, *Đổi mật khẩu* ở thẻ Máy chủ không phản hồi từ khi trang Thiết lập chia nhóm thu gọn; đã sửa. Máy nào trước đây bấm không được thì tải lại trang (Ctrl F5) rồi đăng nhập lại. Xử lý khi không kết nối được: xem mục 4h.
+**Sửa lỗi (18/12/2026)**: các nút *Đăng nhập*, *Lưu, kết nối*, *Đồng bộ ngay*, *Đăng xuất*, *Đổi mật khẩu* ở thẻ Máy chủ và danh sách, nút *Thêm tài khoản* ở thẻ Tài khoản cán bộ không hoạt động từ khi trang Thiết lập chia nhóm thu gọn; đã sửa. Máy nào trước đây bấm không được thì tải lại trang (Ctrl F5) rồi đăng nhập lại. Xử lý khi không kết nối được: xem mục 4h.
 
 **Cập nhật máy chủ**: các chức năng đồng bộ, báo cáo tháng/quý cần dán lại `gas/Code.gs` bản mới vào Apps Script → Triển khai → Quản lý triển khai → Sửa → Phiên bản mới.
 

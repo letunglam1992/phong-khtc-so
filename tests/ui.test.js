@@ -170,3 +170,19 @@ test('Thiết lập máy chủ: nút Đăng nhập gửi yêu cầu, báo lỗi 
   assert.deepEqual(p.loi.filter(x => !/status of 404/.test(x)), []);
   await p.dong();
 });
+
+test('Thiết lập máy chủ: quản lý thấy danh sách tài khoản, nút Thêm tài khoản mở biểu mẫu', async () => {
+  const p = await moTrang();
+  await p.route('https://script.google.com/**', r => {
+    const j = JSON.parse(r.request().postData() || '{}');
+    const kq = { userList: { ok: true, users: [{ tenDN: 'nhung', ten: 'Cán bộ B', vaiTro: 'canbo' }] }, remindGet: { ok: true, state: {} }, backupList: { ok: true, items: [] } }[j.action] || { ok: true, rev: 1, recs: [], del: [] };
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(kq) });
+  });
+  await p.evaluate(() => App.go('thietlap')); await p.click('[data-tln="maychu"] summary');
+  await p.click('[data-cach="ma"]'); await p.fill('#mc_url', 'https://script.google.com/macros/s/ABC/exec'); await p.fill('#mc_key', 'k'); await p.click('[data-mc="key"]');
+  await p.waitForFunction(() => /Cán bộ B/.test((document.querySelector('[data-tk-ds]') || {}).textContent || ''));
+  if (!await p.isVisible('[data-tk-add]')) await p.click('[data-tln="maychu"] summary');
+  await p.click('[data-tk-add]'); await p.waitForSelector('#tk_dn');
+  assert.deepEqual(p.loi, []);
+  await p.dong();
+});

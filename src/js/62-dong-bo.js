@@ -188,7 +188,7 @@
           } }]) });
         $('#tk_cb', m.body).onchange = x => { const c = S.get('canbo', x.target.value); if (c && !$('#tk_ten', m.body).value) $('#tk_ten', m.body).value = c.hoTen; };
       };
-      $('[data-tk-add]', root).onclick = () => form(null);
+      const nutThem = $('[data-tk-add]', box.closest('.card') || root); if (nutThem) nutThem.onclick = () => form(null);   // thẻ đã được nhomThietLap() chuyển khỏi root
       $$('[data-tk-sua]', box).forEach(b => b.onclick = () => form(j.users.find(u => u.tenDN === b.dataset.tkSua)));
     } catch (er) { box.innerHTML = '<div class="note bad">' + e(er.message) + '</div>'; }
   }
