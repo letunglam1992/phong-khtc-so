@@ -16,6 +16,17 @@
   /* ---------- Gọi máy chủ ---------- */
   const MC = A.MC = {
     url: () => (S.cfg.syncUrl || '').trim(),
+    loi: '',
+    LAY_URL: 'Vào Apps Script → Triển khai → Quản lý triển khai, chép "URL ứng dụng web" (đuôi /exec) của bản đang hoạt động, dán vào ô trên. Máy khác đang chạy được thì so địa chỉ hai máy phải giống hệt.',
+    GOI_Y: 'Mở địa chỉ Web App trên trình duyệt của máy này: phải thấy {"ok":true,"service":"khtc-so-son-la",…}. Hiện "Page Not Found": địa chỉ sai hoặc bản triển khai đã bị lưu trữ, xóa. Hiện trang đăng nhập Google: sửa triển khai, "Người có quyền truy cập" chọn "Bất kỳ ai". Trang mở được: mạng, tường lửa có thể đang chặn script.google.com.',
+    baoLoi: msg => { MC.loi = msg; return new Error(msg); },
+    canhBaoUrl: u => {
+      u = (u == null ? MC.url() : u).trim(); if (!u) return '';
+      if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u) && !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(u)) return 'Địa chỉ này không phải Web App của Google Apps Script (phải bắt đầu bằng https://script.google.com/).';
+      if (/\/dev(\?|#|$)/.test(u)) return 'Đây là địa chỉ thử nghiệm (đuôi /dev): chỉ chủ dự án mở được, các máy khác không kết nối được. Dùng địa chỉ đuôi /exec.';
+      if (/script\.google\.com/.test(u) && !/\/exec(\?|#|$)/.test(u)) return 'Địa chỉ Web App thường kết thúc bằng /exec; kiểm tra lại đã chép đủ chưa.';
+      return '';
+    },
     hopLe: () => /^(https:\/\/script\.google(usercontent)?\.com\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(MC.url()),
     coCauHinh: () => MC.hopLe() && !!(S.cfg.mcToken || S.cfg.syncKey),
     nguoiDung: () => S.cfg.mcToken ? (S.cfg.mcUser || null) : (S.cfg.syncKey && MC.hopLe() ? { ten: S.cfg.nguoiDung || 'Quản trị', vaiTro: 'quanly', quanTri: true } : null),
@@ -25,9 +36,11 @@
       const auth = S.cfg.mcToken ? { token: S.cfg.mcToken } : { key: S.cfg.syncKey || '', by: S.user() };
       let r;
       try { r = await fetch(MC.url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ app: A.APP_ID }, body.action === 'login' ? {} : auth, body)), redirect: 'follow', credentials: 'omit', cache: 'no-store' }); }
-      catch (er) { throw new Error('Không kết nối được máy chủ Apps Script: ' + (er.message || er)); }
-      if (!r.ok) throw new Error('Máy chủ trả mã ' + r.status);
-      const j = await r.json().catch(() => { throw new Error('Máy chủ không trả dữ liệu hợp lệ — kiểm tra đã triển khai Code.gs bản mới (Triển khai → Phiên bản mới).'); });
+      catch (er) { throw MC.baoLoi(navigator.onLine === false ? 'Máy đang mất mạng, chưa kết nối được máy chủ.' : 'Không kết nối được máy chủ Apps Script (' + (er.message || er) + '). ' + MC.GOI_Y); }
+      if (r.status === 404) throw MC.baoLoi('Không tìm thấy bản triển khai Apps Script (lỗi 404): địa chỉ Web App sai hoặc bản triển khai đã bị lưu trữ, xóa. ' + MC.LAY_URL);
+      if (!r.ok) throw MC.baoLoi('Máy chủ trả mã ' + r.status + '. ' + MC.GOI_Y);
+      const j = await r.json().catch(() => { throw MC.baoLoi('Máy chủ không trả dữ liệu hợp lệ (có thể đang hiện trang đăng nhập Google). Sửa triển khai: "Người có quyền truy cập" chọn "Bất kỳ ai", "Thực thi dưới tên" chọn "Tôi"; kiểm tra đã triển khai Code.gs bản mới (Sửa → Phiên bản mới).'); });
+      MC.loi = '';
       if (j.auth && S.cfg.mcToken) { await S.setCfg({ mcToken: '', mcUser: null }); apVaiTro(); UI.toast('Phiên đăng nhập hết hạn — hãy đăng nhập lại ở Thiết lập.', 'bad'); }
       if (!j.ok && !j.conflict) throw Object.assign(new Error(j.error || 'Máy chủ từ chối yêu cầu'), { auth: !!j.auth });
       return j;
@@ -132,10 +145,17 @@
   };
 
   /* ---------- Thẻ Thiết lập: máy chủ, đăng nhập, đồng bộ, tài khoản, sao lưu Drive ---------- */
+  function mcCanhBao(url) {
+    const cb = MC.canhBaoUrl(url);
+    return (cb ? '<div class="note bad mt small">' + e(cb) + '</div>' : '') +
+      (MC.loi ? '<div class="note bad mt small"><b>Lỗi kết nối gần nhất:</b> ' + e(MC.loi) + '</div>' : '') +
+      '<div class="small muted mt">Lưu ý: khi cập nhật Code.gs chỉ dùng <b>Triển khai → Quản lý triển khai → Sửa → Phiên bản mới</b> để giữ nguyên địa chỉ. Bấm "Triển khai mới" sẽ sinh địa chỉ khác, mọi máy đang dùng địa chỉ cũ mất kết nối.</div>';
+  }
   function theMayChu() {
     const c = S.cfg, u = MC.nguoiDung(), cg = MC.choGui(), xd = c.dbXungDot || [], tc = c.dbTuChoi || [];
     return '<div class="card" data-mc><div class="card-h"><h3>Máy chủ, đăng nhập, đồng bộ</h3><div class="sub">Google Apps Script (gas/Code.gs bản 3): đồng bộ nhiều máy theo từng bản ghi, văn bản đến, sao lưu Drive</div></div><div class="card-b">' +
       '<div class="fld"><label for="mc_url">Địa chỉ Web App</label><input class="inp" id="mc_url" value="' + e(c.syncUrl || '') + '" placeholder="https://script.google.com/macros/s/…/exec"></div>' +
+      '<div data-mc-cb>' + mcCanhBao() + '</div>' +
       (u ? '<div class="note ok mt" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">Đang dùng: <b>' + e(u.ten) + '</b> — ' + e(VAI[u.vaiTro] || u.vaiTro) + (u.quanTri ? ' (mã quản trị)' : '') + (u.canBoId ? ' · cán bộ ' + e(Sc.refName('canbo', u.canBoId)) : '') + '</span>' + (c.mcToken ? '<button class="btn sm" data-mc="pass">Đổi mật khẩu</button>' : '') + '<button class="btn sm" data-mc="out">Đăng xuất</button></div>' :
         '<div class="seg mt" role="tablist"><button data-cach="tk" class="' + ((A.vs.mcCach || 'tk') === 'tk' ? 'on' : '') + '">Tài khoản cán bộ</button><button data-cach="ma" class="' + (A.vs.mcCach === 'ma' ? 'on' : '') + '">Mã quản trị</button></div>' +
         ((A.vs.mcCach || 'tk') === 'tk' ? '<div class="form mt"><div class="fld"><label for="mc_tdn">Tên đăng nhập</label><input class="inp" id="mc_tdn" autocomplete="username"></div><div class="fld"><label for="mc_mk">Mật khẩu</label><input class="inp" type="password" id="mc_mk" autocomplete="current-password"></div></div><div class="gap mt"><button class="btn primary" data-mc="login">' + ic('check', 16) + 'Đăng nhập</button><span class="small muted">Tài khoản do quản lý tạo. Phiên đăng nhập có hiệu lực 30 ngày.</span></div>'
@@ -227,18 +247,21 @@
     const div = document.createElement('div'); div.className = 'stack'; div.innerHTML = theMayChu() + theQuanLy();
     if (cu) cu.replaceWith(div); else root.appendChild(div);
     $$('[data-cach]', div).forEach(b => b.onclick = () => { A.vs.mcCach = b.dataset.cach; A.render(); });
-    const luuUrl = async () => { const u = $('#mc_url', div).value.trim(); if (u !== (S.cfg.syncUrl || '')) await S.setCfg({ syncUrl: u, dbRev: null, dbAt: null }); };
-    UI.on(div, 'click', '[data-mc]', async b => {
+    const oUrl = $('#mc_url', div), oCb = $('[data-mc-cb]', div);
+    if (oUrl && oCb) oUrl.addEventListener('input', () => { oCb.innerHTML = mcCanhBao(oUrl.value); });
+    const luuUrl = async () => { const u = $('#mc_url').value.trim(); if (u !== (S.cfg.syncUrl || '')) await S.setCfg({ syncUrl: u, dbRev: null, dbAt: null }); };
+    // gắn vào từng thẻ (không gắn vào div): nhomThietLap() chuyển các thẻ sang nhóm khác, div không còn trên trang
+    Array.from(div.children).forEach(the => UI.on(the, 'click', '[data-mc]', async b => {
       const k = b.dataset.mc; if (!k) return; // thẻ ngoài cùng cũng mang data-mc: bấm vào ô nhập không được vẽ lại trang
       try {
         if (k === 'login') {
           await luuUrl();
-          const j = await MC.goi({ action: 'login', tenDN: $('#mc_tdn', div).value.trim(), matKhau: $('#mc_mk', div).value });
+          const j = await MC.goi({ action: 'login', tenDN: $('#mc_tdn').value.trim(), matKhau: $('#mc_mk').value });
           await S.setCfg({ mcToken: j.token, mcUser: j.user, syncKey: '', dbRev: null }); apVaiTro();
           UI.toast('Đã đăng nhập: ' + j.user.ten + ' (' + VAI[j.user.vaiTro] + '). Đang đồng bộ…', 'ok');
           await MC.dongBo({ baoCao: true }); MC.khoiDongMot();
         } else if (k === 'key') {
-          await luuUrl(); await S.setCfg({ syncKey: $('#mc_key', div).value, mcToken: '', mcUser: null, dbRev: null });
+          await luuUrl(); await S.setCfg({ syncKey: $('#mc_key').value, mcToken: '', mcUser: null, dbRev: null });
           await MC.goi({ action: 'info' }); apVaiTro(); UI.toast('Đã kết nối máy chủ bằng mã quản trị. Đang đồng bộ…', 'ok'); await MC.dongBo({ baoCao: true }); MC.khoiDongMot();
         } else if (k === 'out') {
           if (MC.choGui() && !await UI.confirm({ title: 'Còn ' + MC.choGui() + ' thay đổi chưa gửi lên máy chủ', msg: 'Đăng xuất bây giờ thì các thay đổi này chỉ nằm trên máy. Vẫn đăng xuất?', ok: 'Đăng xuất' })) return;
@@ -247,10 +270,10 @@
         else if (k === 'pass') {
           const m = UI.modal({ title: 'Đổi mật khẩu', body: '<div class="fld"><label for="pw_c">Mật khẩu hiện tại</label><input class="inp" type="password" id="pw_c" autocomplete="current-password"></div><div class="fld mt"><label for="pw_n">Mật khẩu mới (ít nhất 8 ký tự)</label><input class="inp" type="password" id="pw_n" autocomplete="new-password"></div>', buttons: [{ label: 'Hủy', on: x => x.close() }, { label: 'Đổi mật khẩu', cls: 'primary', on: async x => { try { await MC.goi({ action: 'userPass', matKhauCu: $('#pw_c', m.body).value, matKhau: $('#pw_n', m.body).value }); x.close(); UI.toast('Đã đổi mật khẩu.', 'ok'); } catch (er) { UI.toast(er.message, 'bad'); } } }] });
         }
-      } catch (er) { UI.toast(er.message, 'bad'); }
+      } catch (er) { UI.toast(er.message, 'bad'); const cb = $('[data-mc-cb]'); if (cb) cb.innerHTML = mcCanhBao(); }
       finally { b.disabled = false; }
       if (k !== 'pass') A.render();
-    });
+    }));
     const td = $('[data-mc-tudong]', div); if (td) td.onchange = x => S.setCfg({ dbTuDong: x.target.checked });
     $$('[data-sync]', div).forEach(b => b.onclick = () => A.syncCu && A.syncCu(b.dataset.sync));
     veTaiKhoan(div); veSaoLuu(div); veNhacViec(div);

@@ -152,3 +152,21 @@ test('chat AI → soạn thành báo cáo (điện thoại)', async () => {
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 2, 'không tràn ngang');
   assert.deepEqual(p.loi, []); await p.dong();
 });
+
+test('Thiết lập máy chủ: nút Đăng nhập gửi yêu cầu, báo lỗi 404 và cảnh báo địa chỉ /dev', async () => {
+  const p = await moTrang();
+  await p.route('https://script.google.com/**', r => {
+    const j = JSON.parse(r.request().postData() || '{}');
+    if (/ABC404/.test(r.request().url())) return r.fulfill({ status: 404, contentType: 'text/html', body: 'Page Not Found', headers: { 'access-control-allow-origin': '*' } });
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(j.action === 'login' ? { ok: true, token: 'T', user: { ten: 'Cán bộ A', vaiTro: 'canbo' } } : { ok: true, rev: 1, recs: [], del: [] }) });
+  });
+  await p.evaluate(() => App.go('thietlap')); await p.click('[data-tln="maychu"] summary');
+  await p.fill('#mc_url', 'https://script.google.com/macros/s/ABC/dev');
+  assert.match(await p.textContent('[data-mc-cb]'), /đuôi \/dev/);
+  await p.fill('#mc_url', 'https://script.google.com/macros/s/ABC404/exec'); await p.fill('#mc_tdn', 'a'); await p.fill('#mc_mk', 'b');
+  await p.click('[data-mc="login"]'); await p.waitForFunction(() => /lỗi 404/.test((document.querySelector('[data-mc-cb]') || {}).textContent || '')); await p.waitForTimeout(400);
+  await p.fill('#mc_url', 'https://script.google.com/macros/s/ABC/exec'); await p.fill('#mc_tdn', 'a'); await p.fill('#mc_mk', 'b');
+  await p.click('[data-mc="login"]'); await p.waitForFunction(() => App.Store.cfg.mcToken === 'T');
+  assert.deepEqual(p.loi.filter(x => !/status of 404/.test(x)), []);
+  await p.dong();
+});
