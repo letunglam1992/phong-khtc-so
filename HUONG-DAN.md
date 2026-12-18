@@ -166,7 +166,11 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
 - **Khôi phục dữ liệu như một ngày**: thẻ *Sao lưu trên Google Drive* → ô *Xem lại, khôi phục dữ liệu như ngày* → chọn ngày → *Mở bản sao lưu*. Phần mềm lấy bản đúng ngày, không có thì bản gần nhất trước ngày đó (báo rõ ngày của bản dùng), mở màn so sánh để khôi phục toàn bộ hoặc từng nhóm (ví dụ chỉ hợp đồng, chỉ dự toán năm 2026).
 - **Mã bí mật**: lần đầu sửa dòng `var MA_BI_MAT = '…'` rồi triển khai; lần gọi đầu tiên mã được lưu vào Cài đặt dự án → Thuộc tính tập lệnh `MA_BI_MAT`. Các lần cập nhật Code.gs sau chỉ cần **dán đè cả tệp**, không phải sửa dòng này. Muốn đổi mã: sửa Thuộc tính tập lệnh, hoặc sửa dòng trong Code.gs (dòng đã sửa ghi đè mã đã lưu).
 - **Nâng cấp từ bản 2**: dán Code.gs bản 3, Triển khai → Quản lý → Sửa → *Phiên bản mới*; chạy lại `caiDatVanBanDen` một lần để bật sao lưu hằng ngày. Dữ liệu đồng bộ cũ được chuyển sang dạng theo bản ghi tự động.
-- **Máy không kết nối, không đồng bộ được** (ví dụ dùng máy ở nhà):
+- **Kiểm tra kết nối**: dán địa chỉ Web App rồi bấm nút **Kiểm tra kết nối** (dưới ô địa chỉ, không cần đăng nhập). Kết quả:
+  - *Kết nối tốt*: ghi phiên bản máy chủ, ngày cập nhật Code.gs; bước tiếp theo là đăng nhập.
+  - *Kết nối được máy chủ* kèm nhắc (nền vàng): **Code.gs trên Apps Script là bản cũ** (dán lại `gas/Code.gs`, Triển khai → Quản lý triển khai → Sửa → Phiên bản mới) hoặc **máy chủ chưa đặt mã bí mật**.
+  - Lỗi (nền đỏ): *lỗi 404* (địa chỉ sai, bản triển khai đã bị lưu trữ, xóa), *trang đăng nhập Google* (quyền truy cập chưa đặt "Bất kỳ ai"), *Web App khác* (dán nhầm địa chỉ của dự án Apps Script khác), *không kết nối được* (mất mạng, mạng chặn).
+- **Máy không kết nối, không đồng bộ được** (ví dụ dùng máy ở nhà): bấm *Kiểm tra kết nối* trước; nếu chưa rõ nguyên nhân thì:
   1. Mở địa chỉ Web App trên trình duyệt của chính máy đó. Đúng thì thấy `{"ok":true,"service":"khtc-so-son-la",…}`.
   2. Hiện *Page Not Found* (lỗi 404): địa chỉ sai hoặc bản triển khai đã bị lưu trữ, xóa. Vào Apps Script → Triển khai → Quản lý triển khai, chép **URL ứng dụng web** (đuôi `/exec`) của bản đang hoạt động; địa chỉ trên các máy phải giống hệt nhau.
   3. Hiện trang đăng nhập Google: sửa triển khai, *Người có quyền truy cập* chọn **Bất kỳ ai**, *Thực thi dưới tên* chọn **Tôi**.
@@ -360,7 +364,7 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
 
 **Điện thoại màn hình nhỏ (360px)**: thanh đầu trang vẫn một hàng; nút giao diện sáng/tối chuyển xuống chân menu bên. Liên kết trong nội dung có vùng bấm lớn hơn.
 
-**Sửa lỗi (18/12/2026)**: các nút *Đăng nhập*, *Lưu, kết nối*, *Đồng bộ ngay*, *Đăng xuất*, *Đổi mật khẩu* ở thẻ Máy chủ và danh sách, nút *Thêm tài khoản* ở thẻ Tài khoản cán bộ không hoạt động từ khi trang Thiết lập chia nhóm thu gọn; đã sửa. Máy nào trước đây bấm không được thì tải lại trang (Ctrl F5) rồi đăng nhập lại. Xử lý khi không kết nối được: xem mục 4h.
+**Sửa lỗi (18/12/2026)**: các nút *Đăng nhập*, *Lưu, kết nối*, *Đồng bộ ngay*, *Đăng xuất*, *Đổi mật khẩu* ở thẻ Máy chủ và danh sách, nút *Thêm tài khoản* ở thẻ Tài khoản cán bộ không hoạt động từ khi trang Thiết lập chia nhóm thu gọn; đã sửa. Máy nào trước đây bấm không được thì tải lại trang (Ctrl F5) rồi đăng nhập lại. Xử lý khi không kết nối được: xem mục 4h. Thêm nút **Kiểm tra kết nối** ở thẻ Máy chủ (cần dán lại Code.gs bản ngày 18/12/2026; chưa dán thì nút báo "Code.gs là bản cũ").
 
 **Cập nhật máy chủ**: các chức năng đồng bộ, báo cáo tháng/quý cần dán lại `gas/Code.gs` bản mới vào Apps Script → Triển khai → Quản lý triển khai → Sửa → Phiên bản mới.
 
