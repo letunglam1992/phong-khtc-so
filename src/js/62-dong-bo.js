@@ -87,21 +87,32 @@
   MC.apVaiTro = apVaiTro;
 
   /* ---------- Hàng chờ đồng bộ ---------- */
-  const danhDau = (pairs, xoa) => {
+  // gocs: { 'c|id': {v, nghi} } bản gốc lúc bắt đầu sửa. Mục đã chờ gửi thì giữ bản gốc cũ (bản đã đồng bộ gần nhất), cộng thêm trường nghi
+  const danhDau = (pairs, xoa, gocs) => {
     if (!pairs.length) return Promise.resolve();
-    const at = U.nowStamp(), ops = pairs.filter(([c]) => !KHONG[c]).map(([c, id]) => { const v = { id: c + '|' + id, c, rid: id, xoa: !!xoa, at }; S.coll('_dongbo').set(v.id, v); return { op: 'put', c: '_dongbo', v }; });
+    const at = U.nowStamp(), ops = pairs.filter(([c]) => !KHONG[c]).map(([c, id]) => {
+      const k = c + '|' + id, cu = S.get('_dongbo', k), moi = (gocs || {})[k];
+      let goc = null;
+      if (!xoa) { if (cu && !cu.xoa) goc = cu.goc && moi ? { v: cu.goc.v, nghi: [...new Set((cu.goc.nghi || []).concat(moi.nghi))] } : (cu.goc || null); else if (!cu) goc = moi || null; }
+      const v = { id: k, c, rid: id, xoa: !!xoa, at }; if (goc) v.goc = goc;
+      S.coll('_dongbo').set(v.id, v); return { op: 'put', c: '_dongbo', v };
+    });
     return ops.length ? S.adapter.bulk(ops) : Promise.resolve();
   };
   const save0 = S.save.bind(S), saveMany0 = S.saveMany.bind(S), remove0 = S.remove.bind(S), removeMany0 = S.removeMany.bind(S), import0 = S.importAll.bind(S);
+  // Bản gốc khi bắt đầu sửa (để máy chủ gộp theo từng trường). nghi: trường kiểu mảng/đối tượng bị sửa tại chỗ (cùng tham chiếu) → luôn coi là đã sửa
+  const layGoc = (c, rec) => { const cu = rec.id ? S.get(c, rec.id) : null; if (!cu || KHONG[c]) return null; return { v: JSON.parse(JSON.stringify(cu)), nghi: Object.keys(rec).filter(k => cu[k] && typeof cu[k] === 'object' && rec[k] === cu[k]) }; };
   S.save = async (c, rec, opts) => {
     if (!duocSua(c, rec.id ? S.get(c, rec.id) : null, rec)) throw loiQuyen(c);
-    const v = await save0(c, rec, opts); await danhDau([[c, v.id]]); hen(); return v;
+    const goc = layGoc(c, rec);
+    const v = await save0(c, rec, opts); await danhDau([[c, v.id]], false, { [c + '|' + v.id]: goc }); hen(); return v;
   };
   S.saveMany = async (items, opts) => {
     const sai = items.find(x => !duocSua(x.c, x.rec.id ? S.get(x.c, x.rec.id) : null, x.rec)); if (sai) throw loiQuyen(sai.c);
+    const gocs = {}; items.forEach(x => { const g = layGoc(x.c, x.rec); if (g) gocs[x.c + '|' + x.rec.id] = g; });
     items.forEach(x => { if (!x.rec.id) x.rec.id = U.uid(x.c.slice(0, 2)); });   // cấp mã trước để ghi đúng hàng chờ đồng bộ
     const r = await saveMany0(items, opts);
-    await danhDau(items.map(x => [x.c, x.rec.id])); hen(); return r;
+    await danhDau(items.map(x => [x.c, x.rec.id]), false, gocs); hen(); return r;
   };
   S.remove = async (c, id, opts) => { if (!duocSua(c, S.get(c, id), null)) throw loiQuyen(c); await remove0(c, id, opts); await danhDau([[c, id]], true); hen(); };
   S.removeMany = async (pairs, note) => { const sai = pairs.find(([c, id]) => !duocSua(c, S.get(c, id), null)); if (sai) throw loiQuyen(sai[0]); await removeMany0(pairs, note); await danhDau(pairs, true); hen(); };
@@ -116,6 +127,14 @@
   let dang = false, henTimer = null, apDung = false;
   const hen = () => { if (apDung || !MC.coCauHinh() || S.cfg.dbTuDong === false) return; clearTimeout(henTimer); henTimer = setTimeout(() => MC.dongBo().catch(er => console.warn(er)), 15000); };
   MC.choGui = () => S.count('_dongbo');
+  // Thay đổi gửi máy chủ: có bản gốc thì kèm danh sách trường đã sửa (f) và giá trị gốc của các trường đó (g) để gộp theo từng trường
+  const truongDoi = (x, v) => {
+    if (!x.goc || !x.goc.v) return { c: x.c, v };
+    const g0 = x.goc.v, nghi = x.goc.nghi || [], f = [...new Set(Object.keys(g0).concat(Object.keys(v), nghi))].filter(k => k !== 'updatedAt' && k !== 'updatedBy' && k !== 'id' && (nghi.includes(k) || JSON.stringify(g0[k]) !== JSON.stringify(v[k])));
+    const g = {}; f.forEach(k => { if (g0[k] !== undefined) g[k] = g0[k]; });
+    return { c: x.c, v, f, g };
+  };
+  MC.truongDoi = truongDoi;
   MC.dongBo = async (o) => {
     o = o || {};
     if (!MC.coCauHinh() || dang) return null;
@@ -129,9 +148,9 @@
       hang.forEach(x => {
         const v = S.get(x.c, x.rid);
         if (x.xoa || !v) { deletes.push({ c: x.c, id: x.rid, at: x.at }); daGui.set(x.id, null); }
-        else { changes.push({ c: x.c, v }); daGui.set(x.id, v.updatedAt || ''); }
+        else { changes.push(truongDoi(x, v)); daGui.set(x.id, v.updatedAt || ''); }
       });
-      const j = await MC.goi({ action: 'syncDelta', since: +S.cfg.dbRev || 0, changes, deletes });
+      const j = await MC.goi({ action: 'syncDelta', since: +S.cfg.dbRev || 0, now: U.nowStamp(), changes, deletes });
       // Áp thay đổi từ máy khác (bỏ qua bản ghi đang sửa dở trên máy này mà chưa gửi)
       const ops = [], conDoi = new Set(S.all('_dongbo').filter(x => !daGui.has(x.id)).map(x => x.id));
       (j.changes || []).forEach(x => { if (Sc.C[x.c] || x.c === 'kiemke') { if (!conDoi.has(x.c + '|' + x.v.id)) ops.push({ op: 'put', c: x.c, v: x.v }); } });
@@ -146,7 +165,7 @@
         try { await S.adapter.bulk(ops); ops.forEach(op => { if (op.op === 'put') S.coll(op.c).set(op.v.id, op.v); else S.coll(op.c).delete(op.id); }); }
         finally { apDung = false; }
       }
-      const xd = (j.conflicts || []).map(x => ({ luc: U.nowStamp(), c: x.c, id: x.id, ten: (Sc.C[x.c] && S.get(x.c, x.id)) ? U.trunc(Sc.C[x.c].title(S.get(x.c, x.id)), 90) : x.id, giu: x.giu, mayBy: x.mayBy, khacBy: x.khacBy, khacAt: x.khacAt, xoa: !!x.xoa }));
+      const xd = (j.conflicts || []).map(x => ({ luc: U.nowStamp(), c: x.c, id: x.id, ten: (Sc.C[x.c] && S.get(x.c, x.id)) ? U.trunc(Sc.C[x.c].title(S.get(x.c, x.id)), 90) : x.id, giu: x.giu, mayBy: x.mayBy, khacBy: x.khacBy, khacAt: x.khacAt, xoa: !!x.xoa, truong: (x.truong || []).map(k => { const f = Sc.C[x.c] && Sc.field(x.c, k); return f ? f.label : k; }) }));
       const tc = (j.rejected || []).map(x => ({ luc: U.nowStamp(), c: x.c, id: x.id, ten: (Sc.C[x.c] && S.get(x.c, x.id)) ? U.trunc(Sc.C[x.c].title(S.get(x.c, x.id)), 90) : x.id, ly: x.ly }));
       const patch = { dbRev: j.rev, dbAt: U.nowStamp(), dbKb: j.kb || 0, dbMs: j.ms || 0, dbXungDot: xd.concat(S.cfg.dbXungDot || []).slice(0, 50), dbTuChoi: tc.concat(S.cfg.dbTuChoi || []).slice(0, 50) };
       if (j.user && S.cfg.mcToken) patch.mcUser = Object.assign({}, S.cfg.mcUser || {}, j.user);
@@ -186,7 +205,7 @@
       (MC.coCauHinh() ? '<div class="mt" style="border-top:1px solid var(--border);padding-top:12px"><div class="gap"><label class="check"><input type="checkbox" data-mc-tudong' + (c.dbTuDong === false ? '' : ' checked') + '> Tự đồng bộ (khi mở, mỗi 3 phút, sau khi sửa)</label><span class="sp"></span><button class="btn primary sm" data-mc="sync">' + ic('sync', 15) + 'Đồng bộ ngay</button></div>' +
         '<div class="small muted mt">Lần gần nhất: ' + (c.dbAt ? U.fmtDateTime(c.dbAt) + ' · bản số ' + c.dbRev : 'chưa đồng bộ') + ' · <b>' + cg + '</b> thay đổi chờ gửi' + (c.dbKb ? ' · dữ liệu trên máy chủ khoảng ' + (c.dbKb >= 1024 ? U.fmtNum(c.dbKb / 1024, 1) + ' MB' : c.dbKb + ' KB') : '') + (c.dbMs ? ' · máy chủ xử lý ' + U.fmtNum(c.dbMs / 1000, 1) + ' giây' : '') + '</div>' +
         (c.dbKb > 20480 || c.dbMs > 20000 ? '<div class="note mt small">Dữ liệu trên máy chủ đã lớn' + (c.dbMs > 20000 ? ', đồng bộ chậm' : '') + '. Apps Script giới hạn 6 phút mỗi lần chạy; nên xóa bớt dữ liệu cũ không dùng (văn bản, lịch sử giải ngân các năm trước) hoặc liên hệ người quản trị để tách dữ liệu theo năm.</div>' : '') +
-        (xd.length ? '<details class="mt"><summary class="small">Xung đột gần đây (' + xd.length + ') — hai máy cùng sửa một bản ghi, đã giữ bản sửa sau cùng</summary>' + xd.slice(0, 15).map(x => '<div class="small soft" style="margin:4px 0">• ' + U.fmtDateTime(x.luc) + ' — ' + e(x.ten) + ': ' + (x.giu === 'may' ? 'giữ bản của máy này' : 'giữ bản của ' + e(x.khacBy || 'máy khác') + ' (' + U.fmtDateTime(x.khacAt) + ')') + '</div>').join('') + '</details>' : '') +
+        (xd.length ? '<details class="mt"><summary class="small">Xung đột gần đây (' + xd.length + ') — hai máy cùng sửa một bản ghi, đã giữ bản sửa sau cùng</summary>' + xd.slice(0, 15).map(x => '<div class="small soft" style="margin:4px 0">• ' + U.fmtDateTime(x.luc) + ' — ' + e(x.ten) + ': ' + (x.giu === 'may' ? 'giữ bản của máy này' : 'giữ bản của ' + e(x.khacBy || 'máy khác') + ' (' + U.fmtDateTime(x.khacAt) + ')') + (x.truong && x.truong.length ? ' — trường cùng sửa: ' + e(x.truong.join(', ')) + '; các trường khác đã gộp' : '') + '</div>').join('') + '</details>' : '') +
         (tc.length ? '<details class="mt"><summary class="small" style="color:var(--bad-fg)">Thay đổi bị máy chủ từ chối vì không đủ quyền (' + tc.length + ')</summary>' + tc.slice(0, 15).map(x => '<div class="small soft" style="margin:4px 0">• ' + U.fmtDateTime(x.luc) + ' — ' + e(x.ten) + ': ' + e(x.ly) + ' (đã hoàn tác trên máy này)</div>').join('') + '</details>' : '') +
         (MC.vaiTro() === 'quanly' ? '<details class="mt"><summary class="small">Nâng cao: ghi đè, tải toàn bộ</summary><div class="gap mt"><button class="btn sm" data-sync="pull">' + ic('download', 15) + 'Tải toàn bộ và gộp</button><button class="btn sm danger" data-sync="push">' + ic('upload', 15) + 'Ghi đè toàn bộ lên máy chủ</button></div></details>' : '') + '</div>' : '') +
       '</div></div>';
@@ -211,7 +230,7 @@
           } }]) });
         $('#tk_cb', m.body).onchange = x => { const c = S.get('canbo', x.target.value); if (c && !$('#tk_ten', m.body).value) $('#tk_ten', m.body).value = c.hoTen; };
       };
-      const nutThem = $('[data-tk-add]', box.closest('.card') || root); if (nutThem) nutThem.onclick = () => form(null);   // thẻ đã được nhomThietLap() chuyển khỏi root
+      const nutThem = $('[data-tk-add]', root); if (nutThem) nutThem.onclick = () => form(null);
       $$('[data-tk-sua]', box).forEach(b => b.onclick = () => form(j.users.find(u => u.tenDN === b.dataset.tkSua)));
     } catch (er) { box.innerHTML = '<div class="note bad">' + e(er.message) + '</div>'; }
   }
@@ -262,19 +281,14 @@
       });
     } catch (er) { box.innerHTML = '<div class="note bad">' + e(er.message) + '</div>'; }
   }
-  const tlGoc = A.views.thietlap.render;
-  A.views.thietlap.render = (root, p) => {
-    tlGoc(root, p);
-    // thay thẻ "Đồng bộ qua Google Apps Script" cũ bằng thẻ máy chủ mới
-    const cu = $$('.card', root).find(c => /Đồng bộ qua Google Apps Script/.test(($('h3', c) || {}).textContent || ''));
-    const div = document.createElement('div'); div.className = 'stack'; div.innerHTML = theMayChu() + theQuanLy();
-    if (cu) cu.replaceWith(div); else root.appendChild(div);
+  // Thẻ máy chủ, tài khoản, nhắc việc, sao lưu Drive: đăng ký vào trang Thiết lập (thay thẻ "Đồng bộ qua Google Apps Script" cũ).
+  // div: bộ các thẻ vừa chèn (A.theThietLap) — tìm, gắn sự kiện trên chính các thẻ, vẫn chạy sau khi thẻ được xếp vào nhóm khác
+  A.theThietLap.dangKy({ ma: 'maychu', thayThe: /Đồng bộ qua Google Apps Script/, html: () => theMayChu() + theQuanLy(), gan: div => {
     $$('[data-cach]', div).forEach(b => b.onclick = () => { A.vs.mcCach = b.dataset.cach; A.render(); });
     const oUrl = $('#mc_url', div), oCb = $('[data-mc-cb]', div);
     if (oUrl && oCb) oUrl.addEventListener('input', () => { MC.kt = null; oCb.innerHTML = mcCanhBao(oUrl.value); });
     const luuUrl = async () => { const u = $('#mc_url').value.trim(); if (u !== (S.cfg.syncUrl || '')) await S.setCfg({ syncUrl: u, dbRev: null, dbAt: null }); };
-    // gắn vào từng thẻ (không gắn vào div): nhomThietLap() chuyển các thẻ sang nhóm khác, div không còn trên trang
-    Array.from(div.children).forEach(the => UI.on(the, 'click', '[data-mc]', async b => {
+    UI.on(div, 'click', '[data-mc]', async b => {
       const k = b.dataset.mc; if (!k) return; // thẻ ngoài cùng cũng mang data-mc: bấm vào ô nhập không được vẽ lại trang
       try {
         if (k === 'kiemtra') { b.disabled = true; await luuUrl(); MC.kt = await MC.kiemTra(); }
@@ -297,29 +311,11 @@
       } catch (er) { UI.toast(er.message, 'bad'); const cb = $('[data-mc-cb]'); if (cb) cb.innerHTML = mcCanhBao(); }
       finally { b.disabled = false; }
       if (k !== 'pass') A.render();
-    }));
+    });
     const td = $('[data-mc-tudong]', div); if (td) td.onchange = x => S.setCfg({ dbTuDong: x.target.checked });
     $$('[data-sync]', div).forEach(b => b.onclick = () => A.syncCu && A.syncCu(b.dataset.sync));
     veTaiKhoan(div); veSaoLuu(div); veNhacViec(div);
-    nhomThietLap(root);
-  };
-  // Thu gọn trang Thiết lập: xếp các thẻ vào từng nhóm, mỗi lần hiện một nhóm (nhớ nhóm đang xem). Thẻ chưa xếp nhóm vào "Chung".
-  const NHOM_TL = [
-    ['chung', 'Đơn vị, cảnh báo', /Đơn vị và người sử dụng|Ngưỡng cảnh báo|Giới thiệu/],
-    ['saoluu', 'Sao lưu, khôi phục', /Sao lưu/],
-    ['maychu', 'Máy chủ, tài khoản, email', /Máy chủ|Tài khoản cán bộ|Email nhắc việc/],
-    ['danhmuc', 'Danh mục, mẫu văn bản', /Danh mục dùng chung|Văn bản sinh từ dữ liệu|Quy trình lựa chọn nhà thầu|Từ điển sửa lỗi|Dữ liệu tham khảo/]
-  ];
-  function nhomThietLap(root) {
-    const cards = $$('.card', root).filter(c => !c.parentElement.closest('.card')); if (!cards.length) return;
-    const nhomCua = c => { const t = (($('h3', c) || {}).textContent || ''); const n = NHOM_TL.find(x => x[2].test(t)); return n ? n[0] : 'chung'; };
-    const ds = NHOM_TL.map(n => ({ k: n[0], ten: n[1], cs: cards.filter(c => nhomCua(c) === n[0]) })).filter(n => n.cs.length);
-    // Mặc định thu gọn tất cả; bấm tên nhóm mới mở. Nhớ nhóm đang mở trong phiên làm việc (vẽ lại trang không đóng nhóm)
-    const mo = A.vs.tlMo || (A.vs.tlMo = {}), tenThe = c => (($('h3', c) || {}).textContent || '').replace(/\s*\(.*\)\s*$/, '');
-    root.innerHTML = '<div class="stack">' + ds.map(n => '<details class="card tl-nhom" data-tln="' + n.k + '"' + (mo[n.k] ? ' open' : '') + '><summary class="card-h"><h3>' + e(n.ten) + '</h3><div class="sub">' + n.cs.map(c => e(tenThe(c))).join(' · ') + '</div></summary><div class="' + (n.cs.length > 1 ? 'grid2 ' : '') + 'tl-b"><div class="stack"></div><div class="stack"></div></div></details>').join('') + '</div>';
-    ds.forEach(n => { const cot = $$('.tl-b > .stack', $('[data-tln="' + n.k + '"]', root)); n.cs.forEach((c, i) => cot[i % 2].appendChild(c)); });
-    $$('details[data-tln]', root).forEach(d => d.addEventListener('toggle', () => { mo[d.dataset.tln] = d.open; }));
-  }
+  } });
   let daKhoiDong = false;
   MC.khoiDongMot = () => { if (daKhoiDong) return; daKhoiDong = true; MC.khoiDong(); };
 })(App);

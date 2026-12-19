@@ -252,3 +252,35 @@ test('doGet: trả ngày cập nhật Code.gs trùng ngày phần mềm cần', 
   assert.ok(may >= can, 'Code.gs (' + may + ') phải mới hơn hoặc bằng ngày phần mềm cần (' + can + ')');
   assert.match(gs, /function doGet\(\)[^\n]*capNhat: CAP_NHAT_MAY_CHU/);
 });
+
+test('đồng bộ: đồng hồ máy chạy sai không quyết định bản thắng (quy về giờ máy chủ)', () => {
+  const e = env(), gio = ms => new Date(Date.now() + ms).toISOString(), H = 3600e3;
+  e.post({ action: 'syncDelta', since: 0, changes: [{ c: 'nhiemvu', v: rec('n1', 'Gốc', gio(-10 * H)) }] });
+  // Máy A đồng hồ nhanh 5 giờ: sửa lúc (thật) 2 giờ trước, ghi giờ +3h; gửi ngay
+  e.post({ action: 'syncDelta', since: 1, now: gio(5 * H), changes: [{ c: 'nhiemvu', v: rec('n1', 'A sửa', gio(3 * H)) }] });
+  // Máy B đồng hồ đúng: sửa 1 phút trước (thật sự sau A), gửi sau
+  const b = e.post({ action: 'syncDelta', since: 1, now: gio(0), changes: [{ c: 'nhiemvu', v: rec('n1', 'B sửa', gio(-60e3)) }] });
+  assert.equal(b.conflicts.length, 1); assert.equal(b.conflicts[0].giu, 'may', 'B sửa sau theo giờ thật → giữ bản B');
+  assert.equal(e.post({ action: 'pull' }).payload.data.nhiemvu[0].ten, 'B sửa');
+  // Máy gửi không kèm now (bản cũ): giờ trong tương lai bị chặn ở giờ máy chủ
+  const c = e.post({ action: 'syncDelta', since: 1, changes: [{ c: 'nhiemvu', v: rec('n1', 'C giờ tương lai', gio(48 * H)) }] });
+  assert.equal(c.conflicts[0].giu, 'may');
+});
+
+test('đồng bộ: gộp theo từng trường — hai máy sửa hai trường khác nhau đều được giữ', () => {
+  const e = env(), gio = ms => new Date(Date.now() + ms).toISOString();
+  const goc = rec('n1', 'Việc', gio(-3600e3), { han: '2026-12-20', ghiChu: 'cũ' });
+  e.post({ action: 'syncDelta', since: 0, changes: [{ c: 'nhiemvu', v: goc }] });
+  // A sửa hạn
+  e.post({ action: 'syncDelta', since: 1, now: gio(0), changes: [{ c: 'nhiemvu', v: Object.assign({}, goc, { han: '2026-12-31', updatedAt: gio(-120e3), updatedBy: 'A' }), f: ['han'], g: { han: '2026-12-20' } }] });
+  // B (chưa nhận bản A) sửa ghi chú, đồng thời sửa tên trùng giá trị gốc
+  const b = e.post({ action: 'syncDelta', since: 1, now: gio(0), changes: [{ c: 'nhiemvu', v: Object.assign({}, goc, { ghiChu: 'B ghi', updatedAt: gio(-60e3), updatedBy: 'B' }), f: ['ghiChu'], g: { ghiChu: 'cũ' } }] });
+  assert.equal(b.conflicts.length, 0, 'không có trường nào hai máy cùng sửa');
+  const v = b.changes.find(x => x.v.id === 'n1').v;
+  assert.equal(v.han, '2026-12-31', 'giữ hạn do A sửa'); assert.equal(v.ghiChu, 'B ghi', 'giữ ghi chú do B sửa');
+  // C cùng sửa hạn khác A, sửa trước A (theo giờ thật) → giữ hạn của A, báo trường xung đột
+  const c = e.post({ action: 'syncDelta', since: 1, now: gio(0), changes: [{ c: 'nhiemvu', v: Object.assign({}, goc, { han: '2027-01-15', ten: 'Việc (C)', updatedAt: gio(-1800e3), updatedBy: 'C' }), f: ['han', 'ten'], g: { han: '2026-12-20', ten: 'Việc' } }] });
+  assert.equal(c.conflicts.length, 1); assert.deepEqual(c.conflicts[0].truong, ['han']); assert.equal(c.conflicts[0].giu, 'maychu');
+  const v2 = e.post({ action: 'pull' }).payload.data.nhiemvu[0];
+  assert.equal(v2.han, '2026-12-31'); assert.equal(v2.ten, 'Việc (C)', 'trường C sửa mà không ai đụng vẫn được nhận'); assert.equal(v2.ghiChu, 'B ghi');
+});

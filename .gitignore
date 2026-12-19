@@ -2,3 +2,6 @@ node_modules/
 dist/
 *.log
 .DS_Store
+.gas-tam/
+gas/.clasp-trien-khai.json
+.clasprc.json

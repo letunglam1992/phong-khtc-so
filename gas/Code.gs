@@ -121,6 +121,22 @@ function khoThanhGoi_(kho) {   // định dạng tệp sao lưu của phần m�
   var data = {}; Object.keys(kho.recs).forEach(function (c) { data[c] = Object.keys(kho.recs[c]).map(function (id) { return kho.recs[c][id].v; }); });
   return { app: APP_ID, version: 'may-chu', schema: 1, exportedAt: new Date().toISOString(), exportedBy: 'Máy chủ', config: {}, data: data, files: [] };
 }
+// Giờ sửa (giờ máy gửi) quy về giờ máy chủ; không đọc được thì coi là lúc nhận; không vượt quá giờ máy chủ hiện tại
+function gioMayChu_(at, lech, bayGio) { var t = Date.parse(at || ''); if (isNaN(t)) return bayGio; t += lech; return t > bayGio ? bayGio : t; }
+// Giờ sửa của bản đang lưu: t (giờ máy chủ, từ bản 18/12/2026) hoặc updatedAt (bản cũ)
+function gioCu_(o) { var t = Date.parse(o.t || o.v.updatedAt || ''); return isNaN(t) ? 0 : t; }
+function giongNhau_(a, b) { return (a === undefined || a === null ? 'null' : JSON.stringify(a)) === (b === undefined || b === null ? 'null' : JSON.stringify(b)); }
+// Gộp ba chiều theo trường: goc = giá trị các trường f lúc máy bắt đầu sửa (g)
+function gopTruong_(maychu, may, f, g, giuMay) {
+  var v = JSON.parse(JSON.stringify(maychu)), xd = [];
+  f.forEach(function (k) {
+    if (k === 'id' || k === 'updatedAt' || k === 'updatedBy') return;
+    if (!giongNhau_(maychu[k], g[k]) && !giongNhau_(maychu[k], may[k])) { xd.push(k); if (!giuMay) return; }
+    if (may[k] === undefined) delete v[k]; else v[k] = may[k];
+  });
+  if (giuMay) { v.updatedAt = may.updatedAt; v.updatedBy = may.updatedBy; }
+  return { v: v, xd: xd };
+}
 function duocSua_(nd, c, cu, moi) {
   if (nd.vaiTro === 'quanly') return true;
   if (nd.vaiTro !== 'canbo') return false;
@@ -143,25 +159,34 @@ function dongBo_(req, nd) {
   }
   // syncDelta: nhận thay đổi của máy này, trả thay đổi của máy khác kể từ "since"
   var t0 = Date.now(), since = Number(req.since || 0), ganDay = {}, xungDot = [], tuChoi = [], doi = false, revMoi = kho.rev + 1;
+  // Chống lệch đồng hồ: máy gửi kèm giờ của nó (now) → giờ sửa được quy về giờ máy chủ trước khi so bản nào sửa sau
+  var bayGio = Date.now(), tmGui = Date.parse(req.now || ''), lech = isNaN(tmGui) ? 0 : bayGio - tmGui;
   (req.changes || []).forEach(function (ch) {
     var c = ch.c, v = ch.v; if (!c || !v || !v.id || KHONG_DONG_BO[c]) return;
     kho.recs[c] = kho.recs[c] || {};
-    var cu = kho.recs[c][v.id];
+    var cu = kho.recs[c][v.id], tMay = gioMayChu_(v.updatedAt, lech, bayGio), luu = v;
     if (!duocSua_(nd, c, cu && cu.v, v)) { tuChoi.push({ c: c, id: v.id, ly: 'Không có quyền sửa bản ghi này', v: cu ? cu.v : null }); return; }
     if (cu && cu.r > since && String(cu.v.updatedAt || '') !== String(v.updatedAt || '')) {
-      // Máy khác đã sửa sau lần đồng bộ trước của máy này: giữ bản sửa sau cùng
-      var giuMay = String(v.updatedAt || '') > String(cu.v.updatedAt || '');
-      xungDot.push({ c: c, id: v.id, giu: giuMay ? 'may' : 'maychu', mayAt: v.updatedAt, mayBy: v.updatedBy, khacAt: cu.v.updatedAt, khacBy: cu.v.updatedBy });
-      if (!giuMay) return;
+      // Máy khác đã sửa sau lần đồng bộ trước của máy này
+      var giuMay = tMay > gioCu_(cu);
+      if (ch.f && ch.g && typeof ch.g === 'object') {
+        // Gộp theo từng trường: giữ bản trên máy chủ, áp các trường máy này đã sửa; trường cả hai cùng sửa khác nhau thì giữ bản sửa sau cùng
+        var gop = gopTruong_(cu.v, v, ch.f, ch.g, giuMay); luu = gop.v;
+        if (gop.xd.length) xungDot.push({ c: c, id: v.id, giu: giuMay ? 'may' : 'maychu', truong: gop.xd, mayAt: v.updatedAt, mayBy: v.updatedBy, khacAt: cu.v.updatedAt, khacBy: cu.v.updatedBy });
+      } else {
+        xungDot.push({ c: c, id: v.id, giu: giuMay ? 'may' : 'maychu', mayAt: v.updatedAt, mayBy: v.updatedBy, khacAt: cu.v.updatedAt, khacBy: cu.v.updatedBy });
+        if (!giuMay) return;
+      }
     }
     if (kho.del[c] && kho.del[c][v.id]) delete kho.del[c][v.id];
-    kho.recs[c][v.id] = { v: v, r: revMoi }; ganDay[c + '|' + v.id] = 1; doi = true;
+    kho.recs[c][v.id] = { v: luu, r: revMoi, t: new Date(Math.max(tMay, cu ? gioCu_(cu) : 0)).toISOString() }; doi = true;
+    if (luu === v) ganDay[c + '|' + v.id] = 1;   // bản đã gộp khác bản máy gửi: trả lại cho máy đó
   });
   (req.deletes || []).forEach(function (x) {
     if (!x || !x.c || !x.id || KHONG_DONG_BO[x.c]) return;
     var cu = kho.recs[x.c] && kho.recs[x.c][x.id];
     if (cu && !duocSua_(nd, x.c, cu.v, null)) { tuChoi.push({ c: x.c, id: x.id, ly: 'Không có quyền xóa bản ghi này', v: cu.v }); return; }
-    if (cu && cu.r > since && String(cu.v.updatedAt || '') > String(x.at || '')) { xungDot.push({ c: x.c, id: x.id, giu: 'maychu', khacAt: cu.v.updatedAt, khacBy: cu.v.updatedBy, xoa: true }); return; }
+    if (cu && cu.r > since && gioCu_(cu) > gioMayChu_(x.at, lech, bayGio)) { xungDot.push({ c: x.c, id: x.id, giu: 'maychu', khacAt: cu.v.updatedAt, khacBy: cu.v.updatedBy, xoa: true }); return; }
     if (cu) delete kho.recs[x.c][x.id];
     kho.del[x.c] = kho.del[x.c] || {}; kho.del[x.c][x.id] = { at: x.at || new Date().toISOString(), r: revMoi, t: new Date().toISOString() }; ganDay[x.c + '|' + x.id] = 1; doi = true;
   });

@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "node build.js",
+  "buildCommand": "node --test tests/gas.test.js tests/trich-van-ban.test.js tests/tinh-toan.test.js && node build.js",
   "installCommand": "echo 'Không cần cài thư viện: mã thư viện đã nằm trong vendor/'",
   "outputDirectory": "dist",
   "framework": null,

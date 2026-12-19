@@ -411,6 +411,49 @@
     } catch (er) { UI.fail(new Error('Đồng bộ lỗi — ' + er.message + '. Kiểm tra địa chỉ, mã bí mật và kết nối mạng.')); }
   }
   A.syncCu = sync;
+  // Thu gọn trang Thiết lập: xếp các thẻ vào từng nhóm, mỗi lần hiện một nhóm (nhớ nhóm đang xem). Thẻ chưa xếp nhóm vào "Chung".
+  const NHOM_TL = [
+    ['chung', 'Đơn vị, cảnh báo', /Đơn vị và người sử dụng|Ngưỡng cảnh báo|Giới thiệu/],
+    ['saoluu', 'Sao lưu, khôi phục', /Sao lưu/],
+    ['maychu', 'Máy chủ, tài khoản, email', /Máy chủ|Tài khoản cán bộ|Email nhắc việc/],
+    ['danhmuc', 'Danh mục, mẫu văn bản', /Danh mục dùng chung|Văn bản sinh từ dữ liệu|Quy trình lựa chọn nhà thầu|Từ điển sửa lỗi|Dữ liệu tham khảo/]
+  ];
+  function nhomThietLap(root) {
+    const cards = $$('.card', root).filter(c => !c.parentElement.closest('.card')); if (!cards.length) return;
+    const nhomCua = c => { const t = (($('h3', c) || {}).textContent || ''); const n = NHOM_TL.find(x => x[2].test(t)); return n ? n[0] : 'chung'; };
+    const ds = NHOM_TL.map(n => ({ k: n[0], ten: n[1], cs: cards.filter(c => nhomCua(c) === n[0]) })).filter(n => n.cs.length);
+    // Mặc định thu gọn tất cả; bấm tên nhóm mới mở. Nhớ nhóm đang mở trong phiên làm việc (vẽ lại trang không đóng nhóm)
+    const mo = A.vs.tlMo || (A.vs.tlMo = {}), tenThe = c => (($('h3', c) || {}).textContent || '').replace(/\s*\(.*\)\s*$/, '');
+    root.innerHTML = '<div class="stack">' + ds.map(n => '<details class="card tl-nhom" data-tln="' + n.k + '"' + (mo[n.k] ? ' open' : '') + '><summary class="card-h"><h3>' + e(n.ten) + '</h3><div class="sub">' + n.cs.map(c => e(tenThe(c))).join(' · ') + '</div></summary><div class="' + (n.cs.length > 1 ? 'grid2 ' : '') + 'tl-b"><div class="stack"></div><div class="stack"></div></div></details>').join('') + '</div>';
+    ds.forEach(n => { const cot = $$('.tl-b > .stack', $('[data-tln="' + n.k + '"]', root)); n.cs.forEach((c, i) => cot[i % 2].appendChild(c)); });
+    $$('details[data-tln]', root).forEach(d => d.addEventListener('toggle', () => { mo[d.dataset.tln] = d.open; }));
+  }
+  /* ---------- Thẻ Thiết lập do mô-đun khác đăng ký ----------
+     A.theThietLap.dangKy({ ma, html: () => '<div class="card">…</div>…', gan: bo => { … }, thayThe: /tiêu đề thẻ cũ/ })
+     Trang vẽ xong thì chèn thẻ (thay thẻ cũ nếu có), gọi gan(bo), rồi xếp mọi thẻ vào nhóm (nhomThietLap chuyển thẻ sang nhóm khác).
+     bo là bộ các thẻ vừa chèn: bo.querySelector/All tìm trong các thẻ; UI.on(bo, …) gắn sự kiện lên từng thẻ nên vẫn chạy sau khi thẻ bị chuyển chỗ.
+     Không tạo khung chứa tạm rồi gắn sự kiện vào khung đó (khung bị bỏ khi xếp nhóm, nút sẽ không phản hồi). */
+  const boThe = cards => ({
+    the: cards,
+    querySelector: s => { for (const c of cards) { if (c.matches(s)) return c; const x = c.querySelector(s); if (x) return x; } return null; },
+    querySelectorAll: s => cards.flatMap(c => (c.matches(s) ? [c] : []).concat(Array.from(c.querySelectorAll(s)))),
+    contains: n => cards.some(c => c.contains(n)),
+    addEventListener: (t, f, o) => cards.forEach(c => c.addEventListener(t, f, o))
+  });
+  A.theThietLap = {
+    ds: [],
+    dangKy(o) { this.ds = this.ds.filter(x => x.ma !== o.ma).concat([o]); },
+    ve(root) {
+      this.ds.forEach(o => {
+        const tam = document.createElement('div'); tam.innerHTML = o.html();
+        const cards = Array.from(tam.children);
+        const cu = o.thayThe && $$('.card', root).find(c => o.thayThe.test(($('h3', c) || {}).textContent || ''));
+        if (cu) cu.replaceWith.apply(cu, cards); else { const cot = $$('.grid2 > .stack', root).pop() || root; cards.forEach(c => cot.appendChild(c)); }
+        try { if (o.gan) o.gan(boThe(cards)); } catch (er) { console.error('Thẻ Thiết lập ' + o.ma + ':', er); }
+      });
+      nhomThietLap(root);
+    }
+  };
   A.views.thietlap = {
     title: 'Thiết lập và dữ liệu', sub: 'Thông tin đơn vị, ngưỡng cảnh báo, danh mục, sao lưu, khôi phục, đồng bộ',
     render(root) {
@@ -465,6 +508,7 @@
         $$('[data-snap]', box).forEach(b => b.onclick = async () => { const s = list[+b.dataset.snap]; if (!await UI.confirm({ title: 'Khôi phục bản chụp?', msg: 'Thay toàn bộ dữ liệu hiện có bằng bản chụp lúc ' + U.fmtDateTime(s.exportedAt) + ' (' + (s.reason || '') + '). Tệp đính kèm thêm sau thời điểm đó được giữ lại trong kho nhưng có thể mất liên kết.', ok: 'Khôi phục', danger: true })) return; try { await S.importAll(s, 'replace'); UI.toast('Đã khôi phục bản chụp.', 'ok'); A.render(); } catch (er) { UI.fail(er); } });
       });
       if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(q => { const el = $('[data-quota]', root); if (el) el.textContent = 'Dung lượng lưu trữ: đang dùng ' + U.fileSize(q.usage || 0) + ' trên hạn mức khoảng ' + U.fileSize(q.quota || 0) + ' của trình duyệt.'; }).catch(() => { });
+      A.theThietLap.ve(root);
     }
   };
   /* Mục 4: so sánh bản chụp / bản sao lưu với dữ liệu hiện tại; khôi phục từng nhóm dữ liệu (dự toán theo năm, gói thầu, hợp đồng…).

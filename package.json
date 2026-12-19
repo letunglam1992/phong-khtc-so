@@ -8,6 +8,8 @@
   "scripts": {
     "build": "node build.js",
     "test:ui": "node build.js && node --test tests/ui.test.js",
+    "test:nhanh": "node --test tests/gas.test.js tests/trich-van-ban.test.js tests/tinh-toan.test.js tests/trien-khai-gas.test.js",
+    "gas:deploy": "node scripts/trien-khai-gas.js",
     "test": "node tests/mock-server.js & sleep 1.5; node tests/e2e.js /tmp \"$XLS\"; kill %1"
   },
   "license": "ISC",

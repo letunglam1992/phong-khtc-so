@@ -236,3 +236,33 @@ test('mọi trang, thẻ: không có sự kiện gắn vào khung đã bị chuy
   assert.deepEqual(moCoi.concat(p.loi), []);
   await c.close();
 });
+
+// Hai máy đồng bộ qua máy chủ Code.gs chạy giả lập (tests/gas-env.js): sửa hai trường khác nhau của cùng một nhiệm vụ → cả hai được giữ
+test('đồng bộ hai máy qua Code.gs: gộp theo từng trường, đồng hồ máy B chạy nhanh', async () => {
+  const { env } = require('./gas-env.js'), may = env();
+  const mo = async lechMs => {
+    const c = await b.newContext({ viewport: { width: 1200, height: 800 } });
+    if (lechMs) await c.addInitScript(l => { const N = Date.now; Date.now = () => N() + l; const D = Date; globalThis.Date = class extends D { constructor(...a) { if (!a.length) super(D.now()); else super(...a); } static now() { return D.now(); } }; }, lechMs);
+    const p = await c.newPage(); p.loi = []; p.on('pageerror', e => p.loi.push(e.message));
+    await p.route('https://script.google.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(may.post(JSON.parse(r.request().postData() || '{}'))) }));
+    await p.goto(URL); await p.waitForSelector('.nav-item');
+    await p.evaluate(() => App.Store.setCfg({ syncUrl: 'https://script.google.com/macros/s/ABC/exec', syncKey: 'KHOA', dbTuDong: false }));
+    p.dong = () => c.close(); return p;
+  };
+  const A = await mo(0), B = await mo(5 * 3600e3);
+  await A.evaluate(async () => { await App.Store.save('nhiemvu', { id: 'nvX', ten: 'Việc chung', han: '2026-12-20', ghiChu: 'gốc' }); await App.MC.dongBo(); });
+  await B.evaluate(() => App.MC.dongBo());
+  assert.equal(await B.evaluate(() => App.Store.get('nhiemvu', 'nvX').ghiChu), 'gốc');
+  // A sửa hạn, B sửa ghi chú (chưa nhận bản A); B đồng hồ nhanh 5 giờ
+  await A.evaluate(async () => { await App.Store.save('nhiemvu', { id: 'nvX', han: '2026-12-31' }); await App.MC.dongBo(); });
+  await B.evaluate(async () => { await App.Store.save('nhiemvu', { id: 'nvX', ghiChu: 'B ghi' }); await App.MC.dongBo(); });
+  await A.evaluate(() => App.MC.dongBo());
+  for (const p of [A, B]) {
+    const v = await p.evaluate(() => App.Store.get('nhiemvu', 'nvX'));
+    assert.equal(v.han, '2026-12-31'); assert.equal(v.ghiChu, 'B ghi');
+    assert.equal(await p.evaluate(() => App.MC.choGui()), 0, 'hàng chờ đã gửi hết');
+  }
+  assert.equal((await B.evaluate(() => (App.Store.cfg.dbXungDot || []).filter(x => x.id === 'nvX'))).length, 0, 'không báo xung đột khi sửa hai trường khác nhau');
+  assert.deepEqual(A.loi.concat(B.loi), []);
+  await A.dong(); await B.dong();
+});
