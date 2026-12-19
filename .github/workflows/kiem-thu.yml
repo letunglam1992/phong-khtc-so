@@ -1,0 +1,25 @@
+# Kiểm thử tự động mỗi lần đẩy mã. Vercel cũng chạy kiểm thử nhanh trong bước build (vercel.json) nên mã lỗi không lên bản chính thức.
+name: Kiểm thử
+on:
+  push:
+    branches: ['**']
+  pull_request:
+jobs:
+  kiem-thu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kiểm thử máy chủ, trích văn bản, phép tính, công cụ triển khai
+        run: npm run test:nhanh
+      - name: Đóng gói
+        run: node build.js
+      - name: Cài trình duyệt cho kiểm thử giao diện
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Kiểm thử giao diện (Playwright)
+        run: node --test tests/ui.test.js
