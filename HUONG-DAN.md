@@ -161,7 +161,7 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
   - *Cán bộ*: thêm, sửa, xóa nhiệm vụ, văn bản, dự toán, gói thầu, hợp đồng, dự án, kế hoạch vốn **do mình phụ trách hoặc chưa giao**; không sửa danh mục cán bộ, đơn vị, tài sản…; không giao việc cho người khác.
   - *Chỉ xem*: xem, lập báo cáo, hỏi Trợ lý AI.
   Nhật ký cập nhật ghi đúng tên người đăng nhập.
-- **Đồng bộ theo từng bản ghi**: mỗi thay đổi vào hàng chờ; phần mềm tự đồng bộ khi mở, mỗi 3 phút và khoảng 15 giây sau khi sửa (có nút *Đồng bộ ngay*). Hai máy cùng sửa một bản ghi: giữ bản sửa sau cùng, ghi vào mục *Xung đột gần đây*. Thay đổi không đủ quyền bị máy chủ từ chối và hoàn tác trên máy. Lần đầu kết nối, toàn bộ dữ liệu trên máy được gửi lên.
+- **Đồng bộ theo từng bản ghi**: mỗi thay đổi vào hàng chờ; phần mềm tự đồng bộ khi mở, mỗi 3 phút và khoảng 15 giây sau khi sửa (có nút *Đồng bộ ngay*). Hai máy cùng sửa một bản ghi: **gộp theo từng trường** (máy A sửa hạn, máy B sửa ghi chú thì giữ cả hai); chỉ khi cùng sửa một trường mới giữ bản sửa sau cùng và ghi vào mục *Xung đột gần đây* kèm tên trường (xem mục 4n). Thay đổi không đủ quyền bị máy chủ từ chối và hoàn tác trên máy. Lần đầu kết nối, toàn bộ dữ liệu trên máy được gửi lên.
 - **Sao lưu Google Drive**: máy chủ chép toàn bộ dữ liệu đã đồng bộ sang thư mục `KHTC_So_SAO_LUU` khoảng 23 giờ hằng ngày (bật ở thẻ *Sao lưu trên Google Drive* hoặc bằng hàm `caiDatVanBanDen`), giữ **30 bản gần nhất và bản cuối cùng của mỗi tháng trong 24 tháng**. Mỗi bản tải về được, hoặc *Khôi phục…* gộp vào dữ liệu trên máy (có bản chụp trước khi gộp) rồi đồng bộ lên.
 - **Khôi phục dữ liệu như một ngày**: thẻ *Sao lưu trên Google Drive* → ô *Xem lại, khôi phục dữ liệu như ngày* → chọn ngày → *Mở bản sao lưu*. Phần mềm lấy bản đúng ngày, không có thì bản gần nhất trước ngày đó (báo rõ ngày của bản dùng), mở màn so sánh để khôi phục toàn bộ hoặc từng nhóm (ví dụ chỉ hợp đồng, chỉ dự toán năm 2026).
 - **Mã bí mật**: lần đầu sửa dòng `var MA_BI_MAT = '…'` rồi triển khai; lần gọi đầu tiên mã được lưu vào Cài đặt dự án → Thuộc tính tập lệnh `MA_BI_MAT`. Các lần cập nhật Code.gs sau chỉ cần **dán đè cả tệp**, không phải sửa dòng này. Muốn đổi mã: sửa Thuộc tính tập lệnh, hoặc sửa dòng trong Code.gs (dòng đã sửa ghi đè mã đã lưu).
@@ -364,9 +364,27 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
 
 **Điện thoại màn hình nhỏ (360px)**: thanh đầu trang vẫn một hàng; nút giao diện sáng/tối chuyển xuống chân menu bên. Liên kết trong nội dung có vùng bấm lớn hơn.
 
-**Sửa lỗi (18/12/2026)**: các nút *Đăng nhập*, *Lưu, kết nối*, *Đồng bộ ngay*, *Đăng xuất*, *Đổi mật khẩu* ở thẻ Máy chủ và danh sách, nút *Thêm tài khoản* ở thẻ Tài khoản cán bộ không hoạt động từ khi trang Thiết lập chia nhóm thu gọn; đã sửa. Máy nào trước đây bấm không được thì tải lại trang (Ctrl F5) rồi đăng nhập lại. Xử lý khi không kết nối được: xem mục 4h. Thêm nút **Kiểm tra kết nối** ở thẻ Máy chủ (cần dán lại Code.gs bản ngày 18/12/2026; chưa dán thì nút báo "Code.gs là bản cũ").
+**Sửa lỗi (18/12/2026)**: các nút *Đăng nhập*, *Lưu, kết nối*, *Đồng bộ ngay*, *Đăng xuất*, *Đổi mật khẩu* ở thẻ Máy chủ và danh sách, nút *Thêm tài khoản* ở thẻ Tài khoản cán bộ không hoạt động từ khi trang Thiết lập chia nhóm thu gọn; đã sửa. Máy nào trước đây bấm không được thì tải lại trang (Ctrl F5) rồi đăng nhập lại. Xử lý khi không kết nối được: xem mục 4h. Thêm nút **Kiểm tra kết nối** ở thẻ Máy chủ (cần dán lại Code.gs bản mới nhất, từ ngày 19/12/2026; chưa dán thì nút báo "Code.gs là bản cũ").
 
 **Cập nhật máy chủ**: các chức năng đồng bộ, báo cáo tháng/quý cần dán lại `gas/Code.gs` bản mới vào Apps Script → Triển khai → Quản lý triển khai → Sửa → Phiên bản mới.
+
+## 4n. Đồng bộ an toàn hơn, cập nhật máy chủ bằng một lệnh (tháng 12/2026)
+
+**Gộp theo từng trường khi hai máy cùng sửa** (cần Code.gs bản ngày 19/12/2026 trở lên)
+- Phần mềm ghi lại bản ghi lúc bắt đầu sửa; khi đồng bộ chỉ gửi các trường đã đổi. Máy chủ giữ thay đổi của cả hai máy nếu sửa các trường khác nhau (ví dụ A sửa *hạn*, B sửa *ghi chú*).
+- Chỉ khi hai máy cùng sửa **một trường** thành giá trị khác nhau mới là xung đột: giữ bản sửa sau cùng; mục *Xung đột gần đây* ghi *trường cùng sửa: …; các trường khác đã gộp*.
+
+**Đồng hồ máy chạy sai không còn quyết định bản thắng**
+- Mỗi lần đồng bộ, phần mềm gửi kèm giờ của máy; máy chủ quy giờ sửa về giờ máy chủ rồi mới so bản nào sửa sau. Máy đặt sai giờ (nhanh, chậm vài giờ) không ghi đè được bản sửa thật sự mới hơn.
+- Máy chưa tải lại phần mềm (bản cũ) vẫn đồng bộ được; giờ sửa ghi ở tương lai bị chặn ở giờ máy chủ.
+
+**Cập nhật Code.gs bằng một lệnh, giữ nguyên địa chỉ Web App** (dành cho người quản trị, tùy chọn; vẫn có thể dán tay như cũ)
+1. Một lần trên máy tính có Node.js và bản sao mã nguồn: bật *Google Apps Script API* tại script.google.com/home/usersettings; chạy `npx -y @google/clasp@2.4.2 login` (đăng nhập tài khoản Google sở hữu dự án Apps Script).
+2. Chạy `node scripts/trien-khai-gas.js --cai-dat <Mã tập lệnh> <URL Web App>` (Mã tập lệnh: Apps Script → Cài đặt dự án). Cấu hình lưu ở `gas/.clasp-trien-khai.json`, không đưa lên git.
+3. Mỗi lần cập nhật: `npm run gas:deploy`. Công cụ đóng gói, chạy kiểm thử máy chủ (lỗi thì dừng), tải dự án về (giữ tệp khác và cấu hình quyền truy cập), thay Code.gs, đẩy lên, **cập nhật đúng bản triển khai đang dùng** rồi mở địa chỉ Web App kiểm tra ngày cập nhật. Không sinh địa chỉ mới.
+
+**Kiểm thử tự động trước khi lên mạng**
+- Mỗi lần đẩy mã, GitHub Actions chạy kiểm thử máy chủ, phép tính, giao diện. Vercel chạy kiểm thử nhanh trong bước đóng gói: **có lỗi thì không triển khai**, bản đang dùng giữ nguyên.
 
 ## 5. Sao lưu, khôi phục
 
