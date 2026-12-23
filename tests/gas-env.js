@@ -14,7 +14,7 @@ function env(opt) {
   const root = new Folder('root');
   function mk(name, content, mime, folder) { const f = { id: 'F' + (++seq) + 'xxxxxxxxxxxx', name, content, mime: mime || 'text/plain', folder: folder || root, created: new Date(), trashed: false,
     getId() { return this.id; }, getName() { return this.name; }, getMimeType() { return this.mime; }, getSize() { return String(this.content).length; }, getUrl() { return 'https://drive.google.com/file/d/' + this.id; },
-    getDateCreated() { return this.created; }, getBlob() { return new Blob(this.content, this.mime, this.name); }, setContent(c) { this.content = c; }, moveTo(fd) { this.folder = fd; }, setTrashed(v) { this.trashed = v; } }; files.push(f); return f; }
+    getDateCreated() { return this.created; }, getBlob() { return new Blob(this.content, this.mime, this.name); }, getParents() { return it([this.folder]); }, setDescription(d) { this.desc = d; }, isTrashed() { return this.trashed; }, setContent(c) { this.content = c; }, moveTo(fd) { this.folder = fd; }, setTrashed(v) { this.trashed = v; } }; files.push(f); return f; }
   const it = l => { let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; };
   const g = {
     Logger: { log() {} }, console,
@@ -23,7 +23,7 @@ function env(opt) {
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType() { return this; }, s }) },
     DriveApp: { getFilesByName: n => it(files.filter(f => f.name === n && !f.trashed)), createFile: (n, c, m) => mk(n, c, m), getFoldersByName: n => it(folders.filter(f => f.name === n && f.parent === root)),
       createFolder: n => new Folder(n, root), getFolderById: id => { const f = folders.find(x => x.id === id); if (!f) throw new Error('not found'); return f; }, getFileById: id => { const f = files.find(x => x.id === id); if (!f) throw new Error('nf'); return f; } },
-    Utilities: { newBlob: (d, m, n) => new Blob(Buffer.from(Array.isArray(d) ? Buffer.from(d) : d).toString('utf8'), m, n), base64Decode: s => Buffer.from(s, 'base64'), unzip: () => [],
+    Utilities: { newBlob: (d, m, n) => new Blob(Buffer.from(Array.isArray(d) ? Buffer.from(d) : d).toString('utf8'), m, n), base64Decode: s => Buffer.from(s, 'base64'), base64Encode: v => Buffer.from(v).toString('base64'), unzip: () => [],
       Charset: { UTF_8: 'utf8' }, DigestAlgorithm: { SHA_256: 'sha256' }, getUuid: () => require('crypto').randomUUID(), sleep() {},
       computeDigest: (alg, s) => Array.from(require('crypto').createHash('sha256').update(String(s)).digest()),
       computeHmacSha256Signature: (s, k) => Array.from(require('crypto').createHmac('sha256', k).update(String(s)).digest()),

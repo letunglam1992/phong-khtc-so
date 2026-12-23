@@ -266,3 +266,39 @@ test('đồng bộ hai máy qua Code.gs: gộp theo từng trường, đồng h�
   assert.deepEqual(A.loi.concat(B.loi), []);
   await A.dong(); await B.dong();
 });
+
+// Hồ sơ số: máy A đính kèm tệp ở biểu mẫu hợp đồng → tệp lên Drive qua Code.gs giả lập; máy B mở được. Tệp đính kèm lúc chưa có máy chủ tự đẩy lên khi đồng bộ.
+test('hồ sơ hợp đồng: đính kèm lên Google Drive, máy khác mở được, báo hồ sơ còn thiếu', async () => {
+  const { env } = require('./gas-env.js'), may = env();
+  const mo = async () => {
+    const c = await b.newContext({ viewport: { width: 1200, height: 800 } }), p = await c.newPage(); p.loi = []; p.on('pageerror', e => p.loi.push(e.message));
+    await p.route('https://script.google.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(may.post(JSON.parse(r.request().postData() || '{}'))) }));
+    await p.goto(URL); await p.waitForSelector('.nav-item');
+    await p.evaluate(() => App.Store.setCfg({ syncUrl: 'https://script.google.com/macros/s/ABC/exec', syncKey: 'KHOA', dbTuDong: false }));
+    p.dong = () => c.close(); return p;
+  };
+  const A = await mo(), B = await mo();
+  await A.evaluate(async () => { await App.Store.save('hopdong', { id: 'hdX', so: '15/2026/HĐ', ten: 'Tư vấn thử', ngayKy: '2026-10-01', giaTri: 100e6, thanhToan: [{ ngay: '2026-12-01', soTien: 30e6 }] }); App.UI.form({ coll: 'hopdong', rec: App.Store.get('hopdong', 'hdX') }); });
+  await A.setInputFiles('[data-files="dinhKem"] input[type=file]', { name: 'Bien ban nghiem thu khoi luong dot 1.pdf', mimeType: 'application/pdf', buffer: Buffer.from('BIEN BAN NT') });
+  await A.waitForFunction(() => /Drive/.test((document.querySelector('[data-files="dinhKem"] .file') || {}).textContent || '') && !/chưa lên Drive/.test(document.querySelector('[data-files="dinhKem"] .file').textContent));
+  assert.equal(await A.$eval('[data-floai="0"]', s => s.value), 'bien-ban-nghiem-thu-khoi-luong-hoan-thanh', 'tự đoán loại hồ sơ từ tên tệp');
+  assert.match(await A.textContent('[data-hoso-kiem]'), /✓ Biên bản nghiệm thu khối lượng hoàn thành[\s\S]*✗ Hóa đơn/);
+  await A.click('.modal .btn.primary');
+  await A.waitForSelector('text=Vẫn lưu'); const canhBao = await A.locator('.modal', { hasText: 'Vẫn lưu?' }).last().textContent();
+  assert.match(canhBao, /Thiếu hồ sơ trước khi thanh toán: Đề nghị thanh toán, Hóa đơn/); assert.match(canhBao, /Thiếu hồ sơ khi ký hợp đồng: Hợp đồng đã ký/);
+  await A.click('text=Vẫn lưu');
+  await A.waitForFunction(() => ((App.Store.get('hopdong', 'hdX').dinhKem || [])[0] || {}).driveId);
+  // tệp đính kèm khi chưa có máy chủ (chỉ trên máy A): tự đẩy lên sau lần đồng bộ
+  await A.evaluate(async () => { const S = App.Store, a = await S.addFile(new File(['HOA DON'], 'hoa-don.pdf', { type: 'application/pdf' })); a.loai = 'hoa-don'; await S.save('hopdong', { id: 'hdX', dinhKem: S.get('hopdong', 'hdX').dinhKem.concat([a]) }); await App.MC.dongBo(); });
+  await A.waitForFunction(() => App.Store.get('hopdong', 'hdX').dinhKem.every(a => a.driveId));
+  await A.evaluate(() => App.MC.dongBo());
+  await B.evaluate(() => App.MC.dongBo());
+  const doc = await B.evaluate(async () => Promise.all(App.Store.get('hopdong', 'hdX').dinhKem.map(async a => (await App.Store.openFile(a)).blob.text())));
+  assert.deepEqual(doc, ['BIEN BAN NT', 'HOA DON'], 'máy B mở được cả hai tệp từ Drive');
+  assert.deepEqual(await B.evaluate(() => App.hoSo.thieu('hopdong', App.Store.get('hopdong', 'hdX')).map(x => x.thieu)), [['Hợp đồng đã ký'], ['Đề nghị thanh toán']]);
+  await B.evaluate(() => App.go('thietlap'));
+  await B.click('details[data-tln="danhmuc"] summary');
+  assert.match(await B.textContent('[data-hoso-the]'), /Hồ sơ còn thiếu \(1\)[\s\S]*15\/2026\/HĐ/);
+  assert.deepEqual(A.loi.concat(B.loi), []);
+  await A.dong(); await B.dong();
+});

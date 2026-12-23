@@ -20,7 +20,7 @@
     LAY_URL: 'Vào Apps Script → Triển khai → Quản lý triển khai, chép "URL ứng dụng web" (đuôi /exec) của bản đang hoạt động, dán vào ô trên. Máy khác đang chạy được thì so địa chỉ hai máy phải giống hệt.',
     GOI_Y: 'Mở địa chỉ Web App trên trình duyệt của máy này: phải thấy {"ok":true,"service":"khtc-so-son-la",…}. Hiện "Page Not Found": địa chỉ sai hoặc bản triển khai đã bị lưu trữ, xóa. Hiện trang đăng nhập Google: sửa triển khai, "Người có quyền truy cập" chọn "Bất kỳ ai". Trang mở được: mạng, tường lửa có thể đang chặn script.google.com.',
     baoLoi: msg => { MC.loi = msg; return new Error(msg); },
-    CAP_NHAT_CAN: '2026-12-19',   // trùng CAP_NHAT_MAY_CHU trong gas/Code.gs; tăng khi phần mềm cần Code.gs mới
+    CAP_NHAT_CAN: '2026-12-22',   // trùng CAP_NHAT_MAY_CHU trong gas/Code.gs; tăng khi phần mềm cần Code.gs mới
     kt: null,                     // kết quả nút "Kiểm tra kết nối" gần nhất {cls, msg}
     // Kiểm tra địa chỉ Web App bằng GET (không cần đăng nhập): bản triển khai còn không, đúng máy chủ không, Code.gs mới chưa, đã đặt mã bí mật chưa
     async kiemTra(url) {

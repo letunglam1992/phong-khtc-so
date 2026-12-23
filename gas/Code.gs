@@ -32,13 +32,14 @@ function maBiMat_() {
 }
 var APP_ID = 'khtc-so-son-la';
 var PHIEN_BAN_MAY_CHU = 3;
-var CAP_NHAT_MAY_CHU = '2026-12-19';                   // ngày cập nhật Code.gs: phần mềm so với ngày cần để nhắc triển khai lại
+var CAP_NHAT_MAY_CHU = '2026-12-22';                   // ngày cập nhật Code.gs: phần mềm so với ngày cần để nhắc triển khai lại
 var TEN_TEP = 'khtc-so-son-la-du-lieu.json';          // dữ liệu đồng bộ (giữ tên cũ để tương thích phiên bản 1)
 var TEN_TEP_HANG_DOI = 'khtc-so-van-ban-den.json';     // hàng đợi văn bản đến
 var TEN_THU_MUC_VB = 'KHTC_So_VAN_BAN_DEN';            // thư mục nhận văn bản (tự tạo nếu chưa chọn)
 var TEN_THU_MUC_DA_DOC = 'Đã đọc';
 var CF_WORKER_MAC_DINH = 'https://rasoatvanban.letunglam1992.workers.dev';
 var QUET_MOI_PHUT = 15, TOI_DA_MOI_LAN = 5, GIU_DA_XU_LY = 60, FILE_TOI_DA_MB = 20;
+var TEN_THU_MUC_HO_SO = 'KHTC_So_HO_SO', HO_SO_TOI_DA_MB = 15;   // hồ sơ đính kèm của bản ghi
 var TEN_THU_MUC_SAO_LUU = 'KHTC_So_SAO_LUU', GIU_SAO_LUU = 30, GIU_THANG = 24;   // sao lưu hằng ngày trên Drive: giữ 30 bản gần nhất + bản cuối mỗi tháng trong 24 tháng
 
 /* ======================= Cổng vào ======================= */
@@ -58,6 +59,8 @@ function doPost(e) {
     if (a === 'inboxRetry') return ghi ? out_(thuLai_(req.id)) : cam();
     if (a === 'aiChat') return out_(troChuyen_(req));
     if (a === 'bieuNguon') return out_(bieuNguon_(req));
+    if (a === 'hoSoLen') return ghi ? out_(hoSoLen_(req, nd)) : cam();
+    if (a === 'hoSoVe') return out_(hoSoVe_(req));
     lock.waitLock(25000);
     if (a === 'info') { var i0 = info_(); i0.user = { tenDN: nd.tenDN, ten: nd.ten, vaiTro: nd.vaiTro, canBoId: nd.canBoId }; return out_(i0); }
     if (a === 'pull' || a === 'push' || a === 'syncDelta') return out_(dongBo_(req, nd));
@@ -405,6 +408,30 @@ function taiLen_(req) {
   var blob = Utilities.newBlob(Utilities.base64Decode(String(req.data)), String(req.mime || 'application/octet-stream'), String(req.name || 'van-ban'));
   var f = thuMucVB_().createFile(blob), q = docHangDoi_(); quet_(q); ghiHangDoi_(q);
   return { ok: true, id: 'vb_' + f.getId(), state: hangDoi_() };
+}
+
+/* ---- Hồ sơ đính kèm của bản ghi: lưu trong thư mục KHTC_So_HO_SO (chỉ chủ Apps Script truy cập; máy khác tải về qua máy chủ) ---- */
+function thuMucHoSo_() {
+  var p = props_(), id = p.getProperty('hoSoFolder');
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  var it = DriveApp.getFoldersByName(TEN_THU_MUC_HO_SO), dm = it.hasNext() ? it.next() : DriveApp.createFolder(TEN_THU_MUC_HO_SO);
+  p.setProperty('hoSoFolder', dm.getId()); return dm;
+}
+function hoSoLen_(req, nd) {
+  if (!req.data) return { ok: false, error: 'Thiếu nội dung tệp.' };
+  if (String(req.data).length * 0.75 > HO_SO_TOI_DA_MB * 1048576) return { ok: false, error: 'Tệp quá lớn (tối đa ' + HO_SO_TOI_DA_MB + ' MB).' };
+  var ten = String(req.name || 'tep').replace(/[\\\/:*?"<>|]+/g, '_').slice(0, 180);
+  var f = thuMucHoSo_().createFile(Utilities.newBlob(Utilities.base64Decode(String(req.data)), String(req.mime || 'application/octet-stream'), ten));
+  try { f.setDescription(JSON.stringify({ c: String(req.coll || ''), id: String(req.recId || ''), by: nd.ten, at: new Date().toISOString() }).slice(0, 900)); } catch (e) {}
+  return { ok: true, driveId: f.getId(), size: f.getSize() };
+}
+function hoSoVe_(req) {
+  var f; try { f = DriveApp.getFileById(String(req.driveId || '')); } catch (e) { return { ok: false, error: 'Không tìm thấy tệp trên Google Drive (có thể đã bị xóa).' }; }
+  var dm = thuMucHoSo_().getId(), ps = f.getParents(), thuoc = false;
+  while (ps.hasNext()) if (ps.next().getId() === dm) { thuoc = true; break; }
+  if (!thuoc || f.isTrashed()) return { ok: false, error: 'Tệp không thuộc thư mục hồ sơ của phần mềm.' };
+  var b = f.getBlob();
+  return { ok: true, name: f.getName(), mime: b.getContentType ? b.getContentType() : f.getMimeType(), data: Utilities.base64Encode(b.getBytes()) };
 }
 
 /* ---- Lấy chữ từ tệp ---- */

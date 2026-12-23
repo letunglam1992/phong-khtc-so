@@ -284,3 +284,24 @@ test('đồng bộ: gộp theo từng trường — hai máy sửa hai trường
   const v2 = e.post({ action: 'pull' }).payload.data.nhiemvu[0];
   assert.equal(v2.han, '2026-12-31'); assert.equal(v2.ten, 'Việc (C)', 'trường C sửa mà không ai đụng vẫn được nhận'); assert.equal(v2.ghiChu, 'B ghi');
 });
+
+test('hồ sơ đính kèm: đẩy lên thư mục KHTC_So_HO_SO, tải về qua máy chủ; chặn tệp ngoài thư mục, tài khoản chỉ xem', () => {
+  const e = env();
+  const up = e.post({ action: 'hoSoLen', name: 'BB/nghiem thu.pdf', mime: 'application/pdf', data: Buffer.from('noi dung bien ban').toString('base64'), coll: 'hopdong', recId: 'hd1' });
+  assert.equal(up.ok, true); assert.ok(up.driveId);
+  const f = e.files.find(x => x.id === up.driveId);
+  assert.equal(f.folder.name, 'KHTC_So_HO_SO'); assert.equal(f.name, 'BB_nghiem thu.pdf'); assert.match(f.desc, /"c":"hopdong","id":"hd1"/);
+  const up2 = e.post({ action: 'hoSoLen', name: 'b.pdf', data: Buffer.from('x').toString('base64') });
+  assert.equal(e.folders.filter(x => x.name === 'KHTC_So_HO_SO').length, 1, 'dùng lại thư mục đã tạo'); assert.ok(up2.ok);
+  const ve = e.post({ action: 'hoSoVe', driveId: up.driveId });
+  assert.equal(ve.ok, true); assert.equal(Buffer.from(ve.data, 'base64').toString(), 'noi dung bien ban'); assert.equal(ve.name, 'BB_nghiem thu.pdf');
+  const ngoai = e.mk('du-lieu-rieng.json', '{}');
+  assert.match(e.post({ action: 'hoSoVe', driveId: ngoai.id }).error, /không thuộc thư mục hồ sơ/);
+  assert.match(e.post({ action: 'hoSoVe', driveId: 'khong-co' }).error, /Không tìm thấy tệp/);
+  assert.match(e.post({ action: 'hoSoLen', name: 'x' }).error, /Thiếu nội dung/);
+  e.post({ action: 'userSet', tenDN: 'xem1', ten: 'Người xem', vaiTro: 'xem', matKhau: 'matkhau123' });
+  const tk = e.post({ action: 'login', tenDN: 'xem1', matKhau: 'matkhau123' }).token;
+  const g = b => JSON.parse(e.g.doPost({ postData: { contents: JSON.stringify(Object.assign({ app: 'khtc-so-son-la', token: tk }, b)) } }).s);
+  assert.match(g({ action: 'hoSoLen', name: 'y', data: 'eA==' }).error, /không được thực hiện/);
+  assert.equal(g({ action: 'hoSoVe', driveId: up.driveId }).ok, true, 'tài khoản chỉ xem vẫn mở được hồ sơ');
+});

@@ -220,16 +220,22 @@
     };
     /* --- tệp đính kèm --- */
     const renderFiles = f => {
-      const box = $('[data-files="' + f.k + '"]', form), list = w[f.k] || (w[f.k] = []);
-      box.innerHTML = '<div class="files">' + list.map((a, i) => '<div class="file">' + ic(a.url ? 'link' : 'clip', 16) + '<span class="nm">' + e(a.ten) + '</span>' + (a.size ? '<span class="muted small">' + U.fileSize(a.size) + '</span>' : '') + '<button type="button" class="btn icon" data-fdel="' + i + '" aria-label="Gỡ tệp">' + ic('x', 15) + '</button></div>').join('') + '</div>' +
-        '<div class="gap" style="margin-top:6px"><label class="btn sm">' + ic('clip', 15) + 'Đính kèm tệp<input type="file" multiple class="sr"></label><button type="button" class="btn sm" data-flink>' + ic('link', 15) + 'Thêm liên kết</button><span class="help">Tệp lưu trong trình duyệt này, tối đa 15 MB mỗi tệp.</span></div>';
+      const box = $('[data-files="' + f.k + '"]', form), list = w[f.k] || (w[f.k] = []), HS = A.hoSo, dm = HS ? HS.danhMuc(o.coll) : [];
+      const chonLoai = (a, i) => dm.length ? '<select class="inp sm" data-floai="' + i + '" aria-label="Loại hồ sơ" style="max-width:220px"><option value="">— loại hồ sơ —</option>' + dm.map(x => '<option value="' + e(x.ma) + '"' + (a.loai === x.ma ? ' selected' : '') + '>' + e(x.ten) + '</option>').join('') + '</select>' : '';
+      box.innerHTML = '<div class="files">' + list.map((a, i) => '<div class="file">' + ic(a.url ? 'link' : 'clip', 16) + '<span class="nm">' + e(a.ten) + '</span>' + (a.size ? '<span class="muted small">' + U.fileSize(a.size) + '</span>' : '') + (!a.url && HS ? '<span class="small ' + (a.driveId ? 'muted' : 'soft') + '" title="' + (a.driveId ? 'Đã lưu trên Google Drive: máy khác mở được' : 'Chỉ có trên máy này; tự đẩy lên Google Drive khi kết nối máy chủ') + '">' + (a.driveId ? 'Drive' : 'chưa lên Drive') + '</span>' : '') + chonLoai(a, i) + '<button type="button" class="btn icon" data-fdel="' + i + '" aria-label="Gỡ tệp">' + ic('x', 15) + '</button></div>').join('') + '</div>' +
+        '<div class="gap" style="margin-top:6px"><label class="btn sm">' + ic('clip', 15) + 'Đính kèm tệp<input type="file" multiple class="sr"></label><button type="button" class="btn sm" data-flink>' + ic('link', 15) + 'Thêm liên kết</button><span class="help">' + (HS && HS.coMayChu() ? 'Tệp lưu trên máy này và Google Drive (máy khác mở được), tối đa 15 MB mỗi tệp.' : 'Tệp lưu trong trình duyệt này, tối đa 15 MB mỗi tệp.') + '</span></div>' + (HS ? HS.bangKiem(o.coll, list) : '');
       $('input[type=file]', box).onchange = async x => {
         for (const file of x.target.files) {
           if (file.size > 15 * 1048576) { UI.toast('Tệp "' + file.name + '" lớn hơn 15 MB. Hãy dùng liên kết thay vì đính kèm.', 'bad'); continue; }
-          try { list.push(await S.addFile(file)); dirty = true; } catch (er) { UI.fail(er); }
+          try {
+            const a = await S.addFile(file); if (HS) a.loai = HS.doanLoai(o.coll, file.name);
+            list.push(a); dirty = true; renderFiles(f);
+            if (HS) { const id = await HS.dayTep(file, o.coll, (o.rec || {}).id); if (id) { a.driveId = id; renderFiles(f); } }
+          } catch (er) { UI.fail(er); }
         }
         renderFiles(f);
       };
+      $$('[data-floai]', box).forEach(s => s.onchange = () => { const a = list[+s.dataset.floai]; if (s.value) a.loai = s.value; else delete a.loai; dirty = true; renderFiles(f); });
       $('[data-flink]', box).onclick = () => {
         const m = UI.modal({
           title: 'Thêm liên kết tài liệu', size: 'sm', body: '<div class="fld"><label for="lk_t">Tên hiển thị</label><input class="inp" id="lk_t"></div><div class="fld mt"><label for="lk_u">Đường dẫn (iOffice, Google Drive, thư mục dùng chung…)</label><input class="inp" id="lk_u" placeholder="https://…"></div>',

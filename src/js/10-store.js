@@ -189,8 +189,9 @@
       return { fileId: id, ten: file.name, size: file.size };
     },
     async openFile(att) {
-      const f = await S.adapter.getFile(att.fileId);
-      if (!f) throw new Error('Không tìm thấy tệp trong kho lưu của trình duyệt này.');
+      let f = null; try { f = att.fileId ? await S.adapter.getFile(att.fileId) : null; } catch (e) { }
+      if (!f && att.driveId && S.layTepXa) f = await S.layTepXa(att);   // tệp do máy khác đính kèm: tải từ Google Drive qua máy chủ
+      if (!f) throw new Error(att.driveId ? 'Không tải được tệp từ Google Drive.' : 'Tệp chỉ có trên máy đã đính kèm (chưa đẩy lên Google Drive). Mở trên máy đó, hoặc đồng bộ để phần mềm tự đẩy tệp lên.');
       return f;
     },
 
@@ -255,6 +256,7 @@
     async wipe() { await S.adapter.clear(); S.data = {}; S.emit({ bulk: true }); }
   };
 
+  A.Store.blobToB64 = blobToB64; A.Store.b64ToBlob = b64ToBlob;
   function blobToB64(blob) {
     return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   }
