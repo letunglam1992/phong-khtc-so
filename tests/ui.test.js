@@ -286,7 +286,7 @@ test('hồ sơ hợp đồng: đính kèm lên Google Drive, máy khác mở đ�
   await A.click('.modal .btn.primary');
   await A.waitForSelector('text=Vẫn lưu'); const canhBao = await A.locator('.modal', { hasText: 'Vẫn lưu?' }).last().textContent();
   assert.match(canhBao, /Thiếu hồ sơ trước khi thanh toán: Đề nghị thanh toán, Hóa đơn/); assert.match(canhBao, /Thiếu hồ sơ khi ký hợp đồng: Hợp đồng đã ký/);
-  await A.click('text=Vẫn lưu');
+  await A.click('.modal button:has-text("Vẫn lưu")');
   await A.waitForFunction(() => ((App.Store.get('hopdong', 'hdX').dinhKem || [])[0] || {}).driveId);
   // tệp đính kèm khi chưa có máy chủ (chỉ trên máy A): tự đẩy lên sau lần đồng bộ
   await A.evaluate(async () => { const S = App.Store, a = await S.addFile(new File(['HOA DON'], 'hoa-don.pdf', { type: 'application/pdf' })); a.loai = 'hoa-don'; await S.save('hopdong', { id: 'hdX', dinhKem: S.get('hopdong', 'hdX').dinhKem.concat([a]) }); await App.MC.dongBo(); });

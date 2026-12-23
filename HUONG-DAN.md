@@ -386,6 +386,22 @@ Lưu ý: máy đọc có thể sai — luôn đối chiếu với văn bản g�
 **Kiểm thử tự động trước khi lên mạng**
 - Mỗi lần đẩy mã, GitHub Actions chạy kiểm thử máy chủ, phép tính, giao diện. Vercel chạy kiểm thử nhanh trong bước đóng gói: **có lỗi thì không triển khai**, bản đang dùng giữ nguyên.
 
+## 4o. Hồ sơ số theo gói thầu, hợp đồng (tháng 12/2026)
+
+Cần dán lại `gas/Code.gs` bản ngày 22/12/2026 (Triển khai → Quản lý triển khai → Sửa → Phiên bản mới, hoặc `npm run gas:deploy`).
+
+**Tệp đính kèm lưu trên Google Drive, máy khác mở được**
+- Khi đã kết nối máy chủ, bấm *Đính kèm tệp* ở biểu mẫu (hợp đồng, gói thầu, dự án, văn bản…): tệp lưu trên máy và được đẩy ngay lên thư mục **KHTC_So_HO_SO** trên Google Drive của tài khoản chạy Apps Script. Tệp hiện nhãn *Drive*; máy khác bấm vào tệp là tải về qua máy chủ.
+- Thư mục chỉ chủ Apps Script truy cập được trên Drive; cán bộ mở tệp qua phần mềm bằng tài khoản của mình (tài khoản *chỉ xem* mở được, không đính kèm được). Máy chủ chỉ trả tệp nằm trong thư mục hồ sơ.
+- Tệp đính kèm lúc mất mạng hoặc trước khi kết nối (nhãn *chưa lên Drive*) tự đẩy lên sau lần đồng bộ kế tiếp, chỉ từ máy đã đính kèm. Đẩy ngay: Thiết lập → Danh mục, mẫu văn bản → *Danh mục hồ sơ theo bước* → *Đẩy lên ngay*.
+- Gỡ tệp khỏi bản ghi không xóa tệp trên Drive (giữ làm vết hồ sơ). Tối đa 15 MB mỗi tệp; tệp lớn hơn dùng *Thêm liên kết*.
+
+**Danh mục hồ sơ theo bước, báo hồ sơ còn thiếu**
+- Mỗi tệp chọn **loại hồ sơ** ở ô bên cạnh tên tệp (phần mềm tự đoán theo tên tệp, sửa được). Dưới ô đính kèm có bảng kiểm ✓/✗ theo từng bước.
+- Các bước: hợp đồng — *khi ký hợp đồng*, *trước khi thanh toán* (đã ghi lần thanh toán), *trước khi thanh lý* (có ngày thanh lý hoặc tình trạng Đã thanh lý); gói thầu — *khi phê duyệt KHLCNT*, *khi phê duyệt kết quả LCNT*.
+- Bản ghi đã tới bước mà thiếu hồ sơ: khi lưu, phần mềm cảnh báo (vẫn lưu được). Danh sách mọi bản ghi còn thiếu hồ sơ ở thẻ *Danh mục hồ sơ theo bước*; bấm tên để mở.
+- Sửa danh mục ở thẻ đó, mỗi dòng `bản ghi | bước | tên hồ sơ`, ví dụ `hopdong | thanhtoan | Hóa đơn`. **Danh mục ban đầu chỉ để tham khảo**, cần sửa theo quy định, hướng dẫn hồ sơ thanh toán đang áp dụng. Đổi tên một mục thì các tệp đã gán loại cũ phải chọn lại loại.
+
 ## 5. Sao lưu, khôi phục
 
 - Dữ liệu nằm trong IndexedDB của **trình duyệt trên máy đang dùng**. Xóa dữ liệu duyệt web, dùng cửa sổ ẩn danh, đổi trình duyệt hoặc đổi máy sẽ không thấy dữ liệu.
