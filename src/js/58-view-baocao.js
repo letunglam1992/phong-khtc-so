@@ -413,7 +413,7 @@
   A.syncCu = sync;
   // Thu gọn trang Thiết lập: xếp các thẻ vào từng nhóm, mỗi lần hiện một nhóm (nhớ nhóm đang xem). Thẻ chưa xếp nhóm vào "Chung".
   const NHOM_TL = [
-    ['chung', 'Đơn vị, cảnh báo', /Đơn vị và người sử dụng|Ngưỡng cảnh báo|Giới thiệu/],
+    ['chung', 'Đơn vị, cảnh báo', /Đơn vị và người sử dụng|Ngưỡng cảnh báo|Giới thiệu|Mức sử dụng/],
     ['saoluu', 'Sao lưu, khôi phục', /Sao lưu/],
     ['maychu', 'Máy chủ, tài khoản, email', /Máy chủ|Tài khoản cán bộ|Email nhắc việc/],
     ['danhmuc', 'Danh mục, mẫu văn bản', /Danh mục dùng chung|Văn bản sinh từ dữ liệu|Quy trình lựa chọn nhà thầu|Từ điển sửa lỗi|Dữ liệu tham khảo|Danh mục hồ sơ/]

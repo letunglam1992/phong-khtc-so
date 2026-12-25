@@ -14,7 +14,7 @@ module.exports = function nap(opt) {
   const UI = { $: () => null, $$: () => [], on() {}, PAL: { ok: 'ok', info: 'info', warn: 'warn', bad: 'bad', idle: 'idle', teal: 'teal', violet: 'violet', acc: 'acc' }, el: () => el(), modal: () => ({ body: el(), close() {} }), toast() {}, chip: (a, b) => b, pbar: v => String(v), bars: () => '', hbars: () => '', who: x => x || '', empty: t => t };
   const nap1 = f => { const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); (0, eval)(src.replace("var App = (typeof App !== 'undefined') ? App : {};", '')); };
   nap1('src/shared/nhac-viec.js');
-  ['00-core', 'STORE', '20-schema', '30-logic', '31-giaingan', '32-dauthau'].forEach(f => {
+  ['00-core', 'STORE', '20-schema', '30-logic', '31-giaingan', '32-dauthau', '32b-can-quyet'].forEach(f => {
     if (f === 'STORE') { App.Store = Store; return; }
     nap1('src/js/' + f + '.js');
   });

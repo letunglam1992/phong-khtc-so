@@ -32,7 +32,7 @@ function maBiMat_() {
 }
 var APP_ID = 'khtc-so-son-la';
 var PHIEN_BAN_MAY_CHU = 3;
-var CAP_NHAT_MAY_CHU = '2026-12-22';                   // ngày cập nhật Code.gs: phần mềm so với ngày cần để nhắc triển khai lại
+var CAP_NHAT_MAY_CHU = '2026-12-25';                   // ngày cập nhật Code.gs: phần mềm so với ngày cần để nhắc triển khai lại
 var TEN_TEP = 'khtc-so-son-la-du-lieu.json';          // dữ liệu đồng bộ (giữ tên cũ để tương thích phiên bản 1)
 var TEN_TEP_HANG_DOI = 'khtc-so-van-ban-den.json';     // hàng đợi văn bản đến
 var TEN_THU_MUC_VB = 'KHTC_So_VAN_BAN_DEN';            // thư mục nhận văn bản (tự tạo nếu chưa chọn)
@@ -77,6 +77,7 @@ function doPost(e) {
     if (a === 'inboxSetAuto') return ql ? out_({ ok: true, msg: caiDatTrigger_(!!req.on), state: hangDoi_() }) : cam();
     if (a === 'inboxUpload') return ghi ? out_(taiLen_(req)) : cam();
     if (a === 'inboxResolve') return ghi ? out_(danhDau_(req)) : cam();
+    if (a === 'suDung') return out_(suDung_(req));
     if (a === 'aiTest') return out_(thuAI_());
     return out_({ ok: false, error: 'Không rõ thao tác' });
   } catch (err) {
@@ -432,6 +433,22 @@ function hoSoVe_(req) {
   if (!thuoc || f.isTrashed()) return { ok: false, error: 'Tệp không thuộc thư mục hồ sơ của phần mềm.' };
   var b = f.getBlob();
   return { ok: true, name: f.getName(), mime: b.getContentType ? b.getContentType() : f.getMimeType(), data: Utilities.base64Encode(b.getBytes()) };
+}
+
+/* ---- Mức sử dụng: cộng dồn số lần mở từng trang theo tuần, KHÔNG lưu tài khoản hay máy nào mở ---- */
+function suDung_(req) {
+  var p = props_(), o = {}, d = req.dem && typeof req.dem === 'object' ? req.dem : {}, doi = false, toi = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  try { o = JSON.parse(p.getProperty('suDung') || '{}'); } catch (e) {}
+  Object.keys(d).forEach(function (t) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || t > toi || !d[t] || typeof d[t] !== 'object') return;
+    Object.keys(d[t]).forEach(function (r) {
+      var n = Math.min(5000, Math.floor(Number(d[t][r]) || 0)); if (n < 1 || !/^[a-z]{2,20}$/.test(r)) return;
+      o[t] = o[t] || {}; if (o[t][r] === undefined && Object.keys(o[t]).length >= 30) return;
+      o[t][r] = (o[t][r] || 0) + n; doi = true;
+    });
+  });
+  if (doi) { Object.keys(o).sort().slice(0, -10).forEach(function (t) { delete o[t]; }); p.setProperty('suDung', JSON.stringify(o)); }   // giữ 10 tuần (giới hạn 9 KB một thuộc tính)
+  return { ok: true, suDung: o };
 }
 
 /* ---- Lấy chữ từ tệp ---- */

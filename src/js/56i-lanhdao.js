@@ -33,11 +33,12 @@
       // Cuối năm
       const cn = g.leaves.filter(n => n.r.cuoiNamXL && n.r.cuoiNamXL !== 'tiep'), tien = k => U.sum(cn.filter(n => n.r.cuoiNamXL === k), n => U.num(n.r.cuoiNamTien || n.sum.conLai));
       if (cn.length) h += '<h3 class="ld-h">Đề xuất xử lý cuối năm</h3><div class="ld-ks">' + the(fs(tien('chuyennguon')), 'đề nghị chuyển nguồn', 'info') + the(fs(tien('huy')), 'hủy dự toán', 'warn') + the(fs(tien('thuhoi')), 'thu hồi', 'warn') + '</div>';
-      h += '<div class="gap mt mb"><button class="btn" data-full>' + ic('home', 16) + 'Mở bảng điều hành đầy đủ</button></div></div>';
+      h += '<div class="gap mt mb"><button class="btn primary" data-cq>' + ic('flag', 16) + 'Việc cần quyết tuần này</button><button class="btn" data-full>' + ic('home', 16) + 'Mở bảng điều hành đầy đủ</button></div></div>';
       root.innerHTML = h;
       UI.on(root, 'click', '[data-dv]', b => { A.vs.nsSel = Object.assign(A.vs.nsSel || {}, { dv: b.dataset.dv, tab: 'tq' }); A.go('ngansach'); });
       UI.on(root, 'click', '[data-ns]', b => A.open('ngansach', b.dataset.ns));
       UI.on(root, 'click', '[data-open]', b => { const [c, id] = b.dataset.open.split(':'); A.open(c, id); });
+      $('[data-cq]', root).onclick = () => A.go('canquyet');
       $('[data-full]', root).onclick = () => A.go('tongquan');
     }
   };

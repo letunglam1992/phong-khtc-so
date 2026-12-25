@@ -302,3 +302,40 @@ test('hồ sơ hợp đồng: đính kèm lên Google Drive, máy khác mở đ�
   assert.deepEqual(A.loi.concat(B.loi), []);
   await A.dong(); await B.dong();
 });
+
+test('việc cần quyết: ghi kết luận, tạo nhiệm vụ, chuyển sang theo dõi; dự báo tự lưu và được chấm', async () => {
+  const p = await moTrang();
+  await p.evaluate(async () => {
+    const S = App.Store, U = App.U, n = +U.today().slice(0, 4), cb = (S.all('canbo')[0] || {}).id; await S.setCfg({ nam: n });
+    await S.save('hopdong', { id: 'hq1', so: '77/HĐ', ten: 'Tư vấn quá hạn', giaTri: 5e8, ngayKT: U.addDays(U.today(), -20), trangThai: 'dang', canBoId: cb });
+    await S.save('ngansach', { id: 'nq1', nam: n, donViId: S.all('donvi')[0].id, noiDung: 'Nội dung chậm', duToan: 1e9, giaiNgan: 1e8, gnHist: [{ ngay: n + '-01-02', giaiNgan: 2e7 }, { ngay: n + '-01-20', giaiNgan: 1e8 }] });
+    App.go('canquyet');
+  });
+  await p.waitForSelector('[data-cq="hd_hq1"]'); assert.match(await p.textContent('[data-cq="hd_hq1"]'), /500,0 triệu/);
+  await p.click('[data-kl="hd_hq1"]'); await p.click('[data-pa="Gia hạn bằng phụ lục hợp đồng"]'); await p.check('#cq_nv'); await p.click('.modal button:has-text("Lưu kết luận")');
+  await p.waitForFunction(() => !document.querySelector('[data-cq="hd_hq1"]') && /Gia hạn bằng phụ lục hợp đồng/.test(document.querySelector('#content').textContent));
+  assert.equal(await p.evaluate(() => { const r = App.Store.get('canquyet', 'cq_hd_hq1'), v = App.Store.get('nhiemvu', r.nvId); return v.han === r.han && /Gia hạn bằng phụ lục/.test(v.ten); }), true);
+  await p.waitForFunction(() => App.Store.count('dubao') === 1, null, { timeout: 15000 });
+  assert.equal(await p.evaluate(() => App.luuDuBao()), 0, 'không lưu trùng');
+  await p.evaluate(() => { App.vs.nsSel = Object.assign(App.vs.nsSel || {}, { tab: 'db', dv: '', cb: '' }); App.go('ngansach'); });
+  await p.waitForSelector('[data-db-cham]'); assert.match(await p.textContent('[data-db-cham]'), /Dự báo đúng đến đâu/);
+  assert.deepEqual(p.loi, []); await p.dong();
+});
+
+test('mức sử dụng: đếm lần mở trang, gộp số của hai máy, ẩn trang khỏi menu', async () => {
+  const { env } = require('./gas-env.js'), may = env(), mo = async () => {
+    const p = await moTrang();
+    await p.route('https://script.google.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(may.post(JSON.parse(r.request().postData() || '{}'))) }));
+    await p.evaluate(() => App.Store.setCfg({ syncUrl: 'https://script.google.com/macros/s/ABC/exec', syncKey: 'KHOA', dbTuDong: false })); return p;
+  };
+  const A = await mo(), B = await mo(), xem = async p => { await p.evaluate(() => { App.go('dauthau'); App.go('taisan'); App.go('dauthau'); }); await p.waitForTimeout(200); await p.evaluate(() => App.suDung.gui(true)); };
+  await xem(A); await xem(B);
+  await B.evaluate(() => App.go('thietlap')); await B.click('details[data-tln="chung"] > summary');
+  await B.waitForFunction(() => /Mọi máy/.test((document.querySelector('[data-sd-bang]') || {}).textContent || ''));
+  const o = await B.$eval('[data-sd-hien="dauthau"]', x => Array.from(x.closest('tr').querySelectorAll('.num')).map(t => +t.textContent)); assert.deepEqual(o, [4, 2]);
+  await B.uncheck('[data-sd-hien="taisan"]');
+  await B.waitForFunction(() => document.querySelector('.nav-item[data-r="taisan"]').classList.contains('hide'));
+  await B.reload(); await B.waitForSelector('.nav-item'); await B.waitForTimeout(400);
+  assert.equal(await B.isVisible('.nav-item[data-r="taisan"]'), false); assert.equal(await B.isVisible('.nav-item[data-r="dauthau"]'), true);
+  assert.deepEqual(A.loi.concat(B.loi), []); await A.dong(); await B.dong();
+});

@@ -305,3 +305,14 @@ test('hồ sơ đính kèm: đẩy lên thư mục KHTC_So_HO_SO, tải về qua
   assert.match(g({ action: 'hoSoLen', name: 'y', data: 'eA==' }).error, /không được thực hiện/);
   assert.equal(g({ action: 'hoSoVe', driveId: up.driveId }).ok, true, 'tài khoản chỉ xem vẫn mở được hồ sơ');
 });
+
+test('mức sử dụng: cộng dồn theo tuần, không lưu tài khoản, bỏ dữ liệu sai, giữ 10 tuần', () => {
+  const e = env(), t = i => new Date(Date.now() - i * 7 * 864e5).toISOString().slice(0, 10);
+  e.post({ action: 'suDung', dem: { [t(0)]: { ngansach: 3, dauthau: 1 } } });
+  const r = e.post({ action: 'suDung', dem: { [t(0)]: { ngansach: 2, 'x<script>': 9, von: -4 }, '2999-01-01': { von: 1 }, sai: { von: 1 } } });
+  assert.deepEqual(r.suDung, { [t(0)]: { ngansach: 5, dauthau: 1 } });
+  assert.doesNotMatch(e.props.suDung, /quản trị|tenDN|KHOA/i);
+  const nhieu = {}; for (let i = 1; i < 15; i++) nhieu[t(i)] = { von: 1 };
+  assert.equal(Object.keys(e.post({ action: 'suDung', dem: nhieu }).suDung).length, 10);
+  assert.equal(e.post({ action: 'suDung' }).ok, true);
+});

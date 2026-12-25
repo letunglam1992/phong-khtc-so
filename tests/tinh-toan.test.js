@@ -330,3 +330,50 @@ test('hồ sơ nhà thầu (mục 11): gộp cách viết, đúng hạn / hoàn 
   assert.equal(a.dung, 2); assert.equal(a.tre, 1); assert.equal(a.giaHan, 1); gan(a.tyLeDung, 200 / 3, 1e-6); assert.equal(a.gts.length, 1);
   assert.equal(b.quahan, 1);
 });
+
+test('việc cần quyết: tối đa 5, xin ý kiến trước, còn lại theo số tiền; đã kết luận thì chuyển sang theo dõi, quá hạn mà còn vấn đề thì hiện lại', () => {
+  lam(); S.put('donvi', { id: 'dv1', ten: 'VP Sở' }); S.put('canbo', { id: 'cb1', hoTen: 'Cán bộ A' });
+  // a: 160/400, 1 tr/ngày → 31/01 còn thiếu 148 tr (nguy cơ cao); b: đã đề xuất chuyển nguồn; c: để dành CCTL → không đưa vào
+  const h = [{ ngay: '2026-09-01', giaiNgan: 100 * ty }, { ngay: '2026-10-31', giaiNgan: 160 * ty }];
+  ns('a', { noiDung: 'A', canBoId: 'cb1', duToan: 400 * ty, giaiNgan: 160 * ty, gnHist: h });
+  ns('b', { noiDung: 'B', duToan: 900 * ty, cuoiNamXL: 'chuyennguon' });
+  ns('c', { noiDung: 'Kinh phí tiết kiệm 10% CCTL', duToan: 900 * ty });
+  S.put('hopdong', { id: 'h1', so: '01', giaTri: 500 * ty, trangThai: 'dang', ngayKT: '2026-11-01', thanhToan: [{ ngay: '2026-10-01', soTien: 200 * ty }] });
+  S.put('hopdong', { id: 'h2', so: '02', giaTri: 90 * ty, trangThai: 'dang', ngayKT: '2027-05-01', nghiemThu: [{ ngay: '2026-10-01', giaTri: 50 * ty }] });
+  S.put('hopdong', { id: 'h3', so: '03', giaTri: 90 * ty, trangThai: 'dang', ngayKT: '2027-05-01' });
+  for (let i = 1; i <= 3; i++) S.put('goithau', { id: 'g' + i, ten: 'Gói ' + i, giaGoiThau: i * 10 * ty, trangThai: 'danglcnt', hanLCNT: '2026-11-01' });
+  for (let i = 1; i <= 3; i++) S.put('nhiemvu', { id: 'n' + i, ten: 'Việc ' + i, nam: 2026, trangThai: 'dang', xinYKien: true, ndXinYKien: 'Xin ý kiến ' + i, han: '2026-12-0' + i });
+  let q = L.canQuyet(2026);
+  assert.deepEqual(q.chon.map(x => x.khoa), ['yk_n1', 'yk_n2', 'hd_h1', 'dt_2026_dv1', 'tt_h2']);
+  gan(q.chon[2].tien, 300 * ty); gan(q.chon[3].tien, 148 * ty, 1); gan(q.chon[4].tien, 50 * ty); assert.equal(q.chon[3].nguoi, 'Cán bộ A'); assert.equal(q.chon[3].han, '2026-12-31');
+  assert.deepEqual(q.conLai.map(x => x.khoa), ['gt_g3', 'gt_g2', 'gt_g1', 'yk_n3']);
+  // Kết luận: hợp đồng h1 hạn 20/11, việc xin ý kiến n1
+  S.put('canquyet', { id: 'cq_hd_h1', khoa: 'hd_h1', ngay: '2026-11-14', han: '2026-11-20', ketLuan: 'Gia hạn' });
+  S.put('canquyet', { id: 'cq_yk_n1', khoa: 'yk_n1', ngay: '2026-11-14', han: '2026-11-15', boiCanh: 'Xin ý kiến 1' });
+  q = L.canQuyet(2026); assert.ok(!q.chon.some(x => ['hd_h1', 'yk_n1'].includes(x.khoa))); assert.deepEqual(q.theoDoi.map(t => t.x.khoa), ['hd_h1']);
+  A._today = '2026-11-21'; q = L.canQuyet(2026);
+  assert.equal(q.chon.find(x => x.khoa === 'hd_h1').truoc.ketLuan, 'Gia hạn'); assert.ok(!q.chon.concat(q.conLai).some(x => x.khoa === 'yk_n1'), 'đã cho ý kiến thì không hỏi lại');
+  S.get('nhiemvu', 'n1').ndXinYKien = 'Nội dung mới'; assert.ok(L.canQuyet(2026).chon.some(x => x.khoa === 'yk_n1'));
+  S.get('hopdong', 'h1').trangThai = 'thanhly'; assert.ok(L.canQuyet(2026).daHet.some(r => r.khoa === 'hd_h1'));
+});
+
+test('nhật ký dự báo: cùng kết quả với L.giaiNgan; chấm lệch theo điểm %; không lưu trùng', () => {
+  lam(); S.put('donvi', { id: 'dv1', ten: 'VP Sở' });
+  ns('a', { noiDung: 'A', duToan: 1000 * ty, giaiNgan: 500 * ty, gnHist: [{ ngay: '2026-04-10', giaiNgan: 100 * ty }, { ngay: '2026-07-19', giaiNgan: 200 * ty }, { ngay: '2026-10-27', giaiNgan: 500 * ty }] });
+  gan(L.duBaoTai(2026, '2026-10-27').db12, L.giaiNgan(2026, {}).duBao, 1);
+  // Kỳ 10/4 (ngày thứ 100): bình quân 1 tr/ngày → 31/12 = 365; tại 27/10 (ngày 300) ngụ ý 300, thực tế 500 → thấp hơn 20 điểm %
+  // Kỳ 19/7 (ngày 200): hai cách đều 1 tr/ngày → tại ngày 300 ngụ ý 300 → −20 điểm %
+  let c = L.duBaoCham(2026); assert.equal(c.moc, '2026-10-27'); assert.equal(c.xong, false); assert.equal(c.soCham, 2);
+  gan(c.ds[0].db12, 365 * ty, 1); gan(c.ds[0].lech, -20, 1e-6); gan(c.ds[1].lech, -20, 1e-6); gan(c.tb, 20, 1e-6); gan(c.huong, -20, 1e-6); assert.equal(c.ds[2].lech, null); assert.ok(c.ds[0].dungLai);
+  const r = L.duBaoCanLuu(2026); assert.equal(r.id, 'db_2026_2026-10-27'); S.put('dubao', r); assert.equal(L.duBaoCanLuu(2026), null);
+  c = L.duBaoCham(2026); assert.equal(c.ds.length, 3); assert.ok(!c.ds[2].dungLai);
+  // Dòng không có số liệu theo ngày: không lập dự báo
+  lam(); ns('a', { noiDung: 'A', duToan: 10 * ty }); assert.equal(L.duBaoCanLuu(2026), null); assert.equal(L.duBaoCham(2026), null);
+});
+
+test('kế hoạch thanh toán hợp đồng đến 31/12: chỉ phần chưa trả, đúng hạn trong năm, không vượt phần còn lại của dòng dự toán', () => {
+  lam(); ns('a', { noiDung: 'A', duToan: 100 * ty, giaiNgan: 40 * ty }); ns('b', { noiDung: 'B', duToan: 500 * ty });
+  S.put('hopdong', { id: 'h1', so: '1', nsId: 'a', giaTri: 200 * ty, trangThai: 'dang', thanhToan: [{ ngay: '2026-10-01', soTien: 40 * ty }], keHoachTT: [{ dot: 'Đợt 1', soTien: 40 * ty, ngayDK: '2026-10-01' }, { dot: 'Đợt 2', soTien: 160 * ty, ngayDK: '2026-12-15' }] });
+  S.put('hopdong', { id: 'h2', so: '2', nsId: 'b', giaTri: 100 * ty, trangThai: 'dang', keHoachTT: [{ dot: 'Đợt 1', soTien: 30 * ty, ngayDK: '2026-12-01' }, { dot: 'Đợt 2', soTien: 70 * ty, ngayDK: '2027-02-01' }] });
+  const k = L.keHoachTTCon(2026); assert.equal(k.soHD, 2); gan(k.tien, 90 * ty);   // a: min(160, còn 60) + b: 30
+});
