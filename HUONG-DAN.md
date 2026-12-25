@@ -402,6 +402,29 @@ Cần dán lại `gas/Code.gs` bản ngày 22/12/2026 (Triển khai → Quản l
 - Bản ghi đã tới bước mà thiếu hồ sơ: khi lưu, phần mềm cảnh báo (vẫn lưu được). Danh sách mọi bản ghi còn thiếu hồ sơ ở thẻ *Danh mục hồ sơ theo bước*; bấm tên để mở.
 - Sửa danh mục ở thẻ đó, mỗi dòng `bản ghi | bước | tên hồ sơ`, ví dụ `hopdong | thanhtoan | Hóa đơn`. **Danh mục ban đầu chỉ để tham khảo**, cần sửa theo quy định, hướng dẫn hồ sơ thanh toán đang áp dụng. Đổi tên một mục thì các tệp đã gán loại cũ phải chọn lại loại.
 
+## 4p. Việc cần quyết tuần này, độ đúng của dự báo, mức sử dụng các trang (cuối tháng 12/2026)
+
+Cần dán lại `gas/Code.gs` bản ngày 25/12/2026 (Triển khai → Quản lý triển khai → Sửa → Phiên bản mới, hoặc `npm run gas:deploy`). Bản này đã gồm mọi thay đổi của bản 22/12. Chưa dán thì chỉ thiếu cột *Mọi máy* ở thẻ Mức sử dụng các trang.
+
+**Việc cần quyết tuần này** (menu Điều hành, hoặc nút ở trang Tóm tắt cho lãnh đạo)
+- Hiện tối đa **5 việc**, mỗi việc có số tiền, người chịu trách nhiệm, hạn và phương án. Dữ liệu chưa có thì ghi *Chưa giao*, *Chưa có hạn*. Các việc khác ở mục *Còn … việc xếp sau*.
+- Nguồn: nội dung dự toán nguy cơ cao (gộp theo đơn vị); hợp đồng quá hạn hoặc bảo đảm, bảo lãnh hết hiệu lực; khối lượng đã nghiệm thu chưa thanh toán; gói thầu quá hạn lựa chọn nhà thầu; vốn đầu tư giải ngân thấp; nhiệm vụ, dự án đang xin ý kiến lãnh đạo.
+- Không đưa vào: nội dung đã đề xuất chuyển nguồn, hủy, thu hồi; nội dung đã có quyết định thu hồi; khoản để dành (cải cách tiền lương, tiền thưởng).
+- Thứ tự: việc xin ý kiến trước (tối đa 2), còn lại theo số tiền từ lớn đến nhỏ. Người chịu trách nhiệm của việc dự toán là cán bộ theo dõi phần có thể còn lại lớn nhất của đơn vị đó.
+- **Ghi kết luận**: chọn phương án gợi ý hoặc tự nhập, chọn người và hạn; tích *Tạo nhiệm vụ* nếu cần giao việc. Việc chuyển xuống bảng *Đã kết luận*. Quá hạn mà vấn đề vẫn còn thì việc hiện lại kèm kết luận cũ; riêng việc xin ý kiến chỉ hiện lại khi nội dung xin ý kiến thay đổi.
+- Phương án là gợi ý soạn sẵn theo loại việc, không phải ý kiến pháp lý; kiểm tra điều kiện áp dụng trước khi quyết.
+- Khi dùng tài khoản đăng nhập, chỉ tài khoản *quản lý* ghi được kết luận; tài khoản khác xem được.
+
+**Dự báo đúng đến đâu** (Tài chính, giải ngân → thẻ Dự báo, cuối trang, khi không lọc theo đơn vị, cán bộ)
+- Mỗi khi có số liệu giải ngân của ngày mới, phần mềm tự lưu dự báo đến 31/12 và 31/01 (khi dùng tài khoản đăng nhập: chỉ máy của tài khoản *quản lý*). Cách tính dự báo ở mục 4d không thay đổi.
+- Chấm: chưa hết năm thì lấy mức mà dự báo cũ ngụ ý tại ngày số liệu mới nhất (tăng đều từ ngày lập đến 31/12) so với thực tế; hết năm và đã có số liệu đến 31/12 thì so thẳng với số 31/12. Lệch tính bằng **điểm %** trên kinh phí được sử dụng; dấu + là dự báo cao hơn thực tế. Chỉ chấm dự báo lập trước mốc so ít nhất 14 ngày.
+- Kỳ ghi *dựng lại* được tính từ lịch sử giải ngân cũ, dùng kinh phí được sử dụng hiện tại, chỉ để tham khảo.
+- Nếu hợp đồng có gắn dòng dự toán và kế hoạch thanh toán, thẻ hiện thêm số dự kiến trả đến 31/12 theo hợp đồng để đối chiếu với dự báo theo tốc độ.
+
+**Mức sử dụng các trang** (Thiết lập → nhóm chung)
+- Đếm số lần mở từng trang trong 5 tuần gần nhất. Máy chủ chỉ cộng dồn số đếm, **không ghi tài khoản hay máy nào mở**; giữ 10 tuần. Tắt đếm trên máy bằng ô ở cuối thẻ.
+- Bỏ chọn *Hiện trên menu* để ẩn trang ít dùng khỏi menu của máy đó. Dữ liệu giữ nguyên, trang vẫn mở được qua tìm kiếm, liên kết; chọn lại để hiện. Không ẩn được Bảng điều hành và Thiết lập.
+
 ## 5. Sao lưu, khôi phục
 
 - Dữ liệu nằm trong IndexedDB của **trình duyệt trên máy đang dùng**. Xóa dữ liệu duyệt web, dùng cửa sổ ẩn danh, đổi trình duyệt hoặc đổi máy sẽ không thấy dữ liệu.
