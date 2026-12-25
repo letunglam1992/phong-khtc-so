@@ -421,7 +421,7 @@ Cần dán lại `gas/Code.gs` bản ngày 25/12/2026 (Triển khai → Quản l
 - Kỳ ghi *dựng lại* được tính từ lịch sử giải ngân cũ, dùng kinh phí được sử dụng hiện tại, chỉ để tham khảo.
 - Nếu hợp đồng có gắn dòng dự toán và kế hoạch thanh toán, thẻ hiện thêm số dự kiến trả đến 31/12 theo hợp đồng để đối chiếu với dự báo theo tốc độ.
 
-**Mức sử dụng các trang** (Thiết lập → nhóm chung)
+**Mức sử dụng các trang** (Thiết lập → Đơn vị, cảnh báo)
 - Đếm số lần mở từng trang trong 5 tuần gần nhất. Máy chủ chỉ cộng dồn số đếm, **không ghi tài khoản hay máy nào mở**; giữ 10 tuần. Tắt đếm trên máy bằng ô ở cuối thẻ.
 - Bỏ chọn *Hiện trên menu* để ẩn trang ít dùng khỏi menu của máy đó. Dữ liệu giữ nguyên, trang vẫn mở được qua tìm kiếm, liên kết; chọn lại để hiện. Không ẩn được Bảng điều hành và Thiết lập.
 
