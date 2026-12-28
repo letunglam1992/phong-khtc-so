@@ -88,7 +88,7 @@
       kpi('ok', 'Đã giải ngân lũy kế', '<small>' + fs(g.gn) + '</small>', U.fmtPct(g.tyLe) + ' kế hoạch' + (cm.boQua ? ' · nhiệm vụ chuyên môn ' + U.fmtPct(cm.ty) : ''), 'gn') +
       kpi('warn', 'Còn phải giải ngân', '<small>' + fs(g.conLai) + '</small>', U.fmtNum(g.conNgay, 0) + ' ngày còn lại trong năm', 'con') +
       kpi(g.nguyCo ? 'bad' : 'teal', 'Dự báo giải ngân đến 31/12', '<small>' + fs(g.duBao) + '</small>', U.fmtPct(U.pct(g.duBao, g.tong)) + (g.nguyCo ? ' · nguy cơ còn ' + fs(g.tong - g.duBao) : ''), 'dubao') +
-      kpi('violet', 'Cần giải ngân bình quân', g.canMoiThang !== null && g.conLai > 0.5 ? '<small>' + fs(g.canMoiThang) + '</small>' : '—', g.canMoiThang !== null && g.conLai > 0.5 ? 'mỗi tháng để hết kế hoạch' : '', 'binhquan') +
+      kpi('violet', 'Cần giải ngân bình quân', L.gnCanBQ(g) ? '<small>' + fs(L.gnCanBQ(g).v) + '</small>' : '—', L.gnCanBQ(g) ? 'mỗi ' + L.gnCanBQ(g).dv + ' để hết kế hoạch' : '', 'binhquan') +
       kpi(cham.length ? 'bad' : 'ok', 'Nội dung giải ngân chậm', cham.length, cham.length ? 'Còn ' + fs(U.sum(cham, x => x.con)) : 'Không có', 'cham') + '</div>';
     h += '<div class="grid-21"><div class="card"><div class="card-h"><h3>Diễn biến giải ngân lũy kế theo tháng</h3><div class="sub">Tỷ đồng. Cột xanh: thực hiện; cột nhạt: dự báo theo tốc độ hiện tại; đường: mục tiêu ' + (g.mt.tuDat ? 'đã đặt' : 'theo tỷ lệ thời gian') + '</div></div><div class="card-b">' +
       UI.bars({ cats: thangCats, fmt: ty, labels: false, series: [{ name: 'Đã giải ngân lũy kế', color: P.acc, vals: g.thang }, { name: 'Dự báo', color: 'var(--idle)', vals: duBaoVals }], line: { name: 'Mục tiêu', color: 'var(--violet)', vals: g.mtTien }, label: 'Giải ngân lũy kế theo tháng' }) +
@@ -114,14 +114,14 @@
       if (g.tong) {
       const pv = [Sel.dv ? Sc.refName('donvi', Sel.dv) : 'Tất cả đơn vị', Sel.cb ? (Sel.cb === '__none' ? 'Chưa giao cán bộ' : Sc.refName('canbo', Sel.cb)) : ''].filter(Boolean).join(' · ') + ' · năm ' + y + ' · số liệu đến ' + U.fmtDate(g.asOf);
       const cT = ['Được sử dụng', x => x.tong, 'money', 1], cG = ['Đã giải ngân', x => x.gn, 'money', 1], cC = ['Còn lại', x => x.con, 'money', 1], cY = ['Tỷ lệ', x => x.ty, 'pct'], cN = ['Ngày số liệu', x => x.r.ngayGN, 'date'];
-      const tyL = l => U.pct(U.sum(l, x => x.gn), U.sum(l, x => x.tong)), thangCon = g.canMoiThang && g.conLai > 0.5 ? g.conLai / g.canMoiThang : null;
+      const tyL = l => U.pct(U.sum(l, x => x.gn), U.sum(l, x => x.tong)), bq = L.gnCanBQ(g), dvBQ = bq ? bq.dv : 'tháng';
       const ct = (title, list, cols, sortCol) => () => A.nsChiTiet({ title, sub: pv, nodes: list, cols, sortCol, tyLe: tyL });
       A.nsGanThe(box, {
         tong: ct('Tổng kinh phí được sử dụng: ' + rows.length + ' nội dung chi tiết', rows, [['Chuyển nguồn', x => x.n.sum.chuyenNguon, 'money', 1], ['Dự toán đầu năm', x => x.n.sum.duToan, 'money', 1], ['Bổ sung, điều chỉnh, thu hồi', x => x.n.sum.boSung + x.n.sum.dcTang - x.n.sum.dcGiam - x.n.sum.thuHoi, 'money', 1], ['Tiết kiệm', x => x.n.sum.tietKiem, 'money', 1], cT]),
         gn: ct('Đã giải ngân lũy kế', rows.filter(x => x.gn > 0.5), [cT, cG, cY, cN], 1),
         con: ct('Còn phải giải ngân', rows.filter(x => x.con > 0.5), [cT, cG, cC, cY], 2),
         dubao: ct('Tiến độ từng nội dung so với mục tiêu', rows, [cT, cG, cC, cY, ['Lệch mục tiêu (điểm %)', x => Math.round(x.lech * 10) / 10, 'num']], 4),
-        binhquan: ct('Cần giải ngân bình quân mỗi tháng', rows.filter(x => x.con > 0.5), [cT, cC, ['Cần mỗi tháng', x => thangCon ? x.con / thangCon : null, 'money', 1], cY], 2),
+        binhquan: ct('Cần giải ngân bình quân mỗi ' + dvBQ, rows.filter(x => x.con > 0.5), [cT, cC, ['Cần mỗi ' + dvBQ, x => bq ? x.con / bq.ky : null, 'money', 1], cY], 2),
         cham: ct('Nội dung giải ngân chậm', cham, [cT, cG, cC, cY, ['Tiến độ, vướng mắc', x => x.r.tienDo || '', 'text']], 2)
       }); }
       if (q('[data-rep]')) q('[data-rep]').onclick = () => { const t = U.today(); A.vs.bc = Object.assign(A.vs.bc || { kind: 'nam', n: 1, from: t.slice(0, 8) + '01', to: t, nhom: '', duan: '', cb: '', secs: [] }, { type: 'gnns', kind: 'nam', y, dv: Sel.dv || '', cb: Sel.cb && Sel.cb !== '__none' ? Sel.cb : '' }); A.go('baocao'); };

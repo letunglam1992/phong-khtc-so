@@ -387,3 +387,11 @@ test('ghép biểu mới với dòng cũ: dòng tổng đổi tên vẫn ghép t
   assert.deepEqual(L.nsGhepDong(bieu('Đo đạc bản đồ địa chính', 'Xây dựng cơ sở dữ liệu đất đai'), old).map(r => r && r.id), ['n3', 'g', 'c1', 'c2']);
   assert.equal(L.nsGhepDong([it('3', 'Kinh phí không tự chủ', -1, true), it('3.4', 'Chương 412, Khoản 332', 0, true), it('(1)', 'Trồng rừng thay thế', 1, false, 7), it('(2)', 'Mua sắm ô tô', 1, false, 8)], old)[1], null);
 });
+
+test('cần giải ngân bình quân: theo tháng khi còn từ 30 ngày, theo ngày khi còn dưới 30 ngày, hết năm hoặc hết kinh phí thì không tính', () => {
+  const g = (ngay, gn) => { lam(); ns('a', { noiDung: 'A', duToan: 400 * ty, giaiNgan: gn * ty, gnHist: [{ ngay, giaiNgan: gn * ty }] }); return L.giaiNgan(2026, {}); };
+  let b = L.gnCanBQ(g('2026-10-31', 100)); assert.equal(b.dv, 'tháng'); gan(b.v, 150 * ty, 1); gan(b.ky, 2, 1e-9);
+  b = L.gnCanBQ(g('2026-12-28', 100)); assert.equal(b.dv, 'ngày'); gan(b.v, 100 * ty, 1); assert.equal(b.ky, 3);
+  assert.match(L.gnDeXuat(2026, {}).map(x => x.t).join(' '), /bình quân [^/]+\/ngày/);
+  assert.equal(L.gnCanBQ(g('2026-12-31', 100)), null); assert.equal(L.gnCanBQ(g('2026-10-31', 400)), null);
+});

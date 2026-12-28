@@ -114,6 +114,12 @@
     const muc = !tong ? 'chua' : (tyLe || 0) >= 99.5 ? 'xong' : lech <= -A.nguong('gnLech') ? 'cham' : lech < 0 ? 'theodoi' : 'dat';
     return { nam, asOf, tong, gn, conLai: tong - gn, tyLe, tyLeTG, daQua, conNgay, soNgay, thang, mt, mtTien, mtNay, lastM, duBao, duBao1, duBao2, tocDoGan, canMoiThang, lech, nguyCo, muc, leaves, coLS };
   };
+  // Mức cần giải ngân bình quân để hết kế hoạch: theo tháng (canMoiThang); còn dưới 30 ngày thì theo ngày, vì quy ra tháng cho số vô nghĩa. null = không còn gì phải tính
+  L.gnCanBQ = g => {
+    if (!(g.conLai > 0.5)) return null;
+    if (g.conNgay < 30) return g.conNgay > 0 ? { v: g.conLai / g.conNgay, dv: 'ngày', ky: g.conNgay } : null;
+    return g.canMoiThang ? { v: g.canMoiThang, dv: 'tháng', ky: g.conLai / g.canMoiThang } : null;
+  };
   L.GN_MUC = { chua: ['chua', 'Chưa có số liệu'], xong: ['hoanthanh', 'Đã giải ngân hết'], dat: ['hoanthanh', 'Đạt tiến độ'], theodoi: ['saphan', 'Chậm hơn mục tiêu'], cham: ['quahan', 'Chậm nhiều so với mục tiêu'] };
 
   // Đánh giá từng dòng chi tiết: chậm so với tỷ lệ thời gian / mục tiêu tháng
@@ -141,7 +147,8 @@
     if (!g.tong) return out;
     const fm = U.fmtShort;
     if (g.nguyCo) out.push({ sev: 3, t: 'Nguy cơ không giải ngân hết dự toán năm ' + nam, d: 'Dự báo đến 31/12 giải ngân khoảng ' + fm(g.duBao) + ' (' + U.fmtPct(U.pct(g.duBao, g.tong)) + '), còn khoảng ' + fm(g.tong - g.duBao) + ' có thể không sử dụng hết. Đề nghị rà soát, xác định cụ thể nội dung không có khả năng thực hiện để kịp thời điều chỉnh dự toán hoặc đề xuất cấp có thẩm quyền thu hồi, điều chuyển theo quy định.' });
-    if (g.canMoiThang !== null && g.conLai > 0.5) out.push({ sev: g.nguyCo ? 2 : 1, t: 'Để giải ngân hết kế hoạch cần bình quân ' + fm(g.canMoiThang) + '/tháng', d: 'Còn ' + fm(g.conLai) + ' trong khoảng ' + U.fmtNum(g.conNgay, 0) + ' ngày còn lại của năm' + (g.tocDoGan !== null ? '; tốc độ giải ngân gần đây khoảng ' + fm(g.tocDoGan * 30) + '/tháng.' : '.') });
+    const bq = L.gnCanBQ(g);
+    if (bq) out.push({ sev: g.nguyCo ? 2 : 1, t: 'Để giải ngân hết kế hoạch cần bình quân ' + fm(bq.v) + '/' + bq.dv, d: 'Còn ' + fm(g.conLai) + ' trong khoảng ' + U.fmtNum(g.conNgay, 0) + ' ngày còn lại của năm' + (g.tocDoGan !== null ? '; tốc độ giải ngân gần đây khoảng ' + fm(g.tocDoGan * 30) + '/tháng.' : '.') });
     const cham = rows.filter(x => x.cham).sort((a, b) => b.con - a.con);
     if (cham.length) out.push({ sev: 2, t: cham.length + ' nội dung giải ngân chậm (tổng còn ' + fm(U.sum(cham, x => x.con)) + ')', d: 'Lớn nhất: ' + cham.slice(0, 3).map(x => U.trunc(x.r.noiDung, 60) + ' — ' + U.fmtPct(x.ty)).join('; ') + '. Đề nghị đơn vị, cán bộ theo dõi báo cáo vướng mắc, tiến độ hoàn thiện hồ sơ thanh toán.', rows: cham });
     const chuaGN = rows.filter(x => x.chuaGN && x.tong > 0);
