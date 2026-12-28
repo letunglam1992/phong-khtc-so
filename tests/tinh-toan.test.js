@@ -377,3 +377,13 @@ test('kế hoạch thanh toán hợp đồng đến 31/12: chỉ phần chưa tr
   S.put('hopdong', { id: 'h2', so: '2', nsId: 'b', giaTri: 100 * ty, trangThai: 'dang', keHoachTT: [{ dot: 'Đợt 1', soTien: 30 * ty, ngayDK: '2026-12-01' }, { dot: 'Đợt 2', soTien: 70 * ty, ngayDK: '2027-02-01' }] });
   const k = L.keHoachTTCon(2026); assert.equal(k.soHD, 2); gan(k.tien, 90 * ty);   // a: min(160, còn 60) + b: 30
 });
+
+test('ghép biểu mới với dòng cũ: dòng tổng đổi tên vẫn ghép theo dòng con (không để lại dòng tổng cũ cộng trùng); nhóm có dòng con khác thì không ghép', () => {
+  lam(); ns('n3', { stt: '3', noiDung: 'Kinh phí không tự chủ' });
+  ns('g', { stt: '3.4', parentId: 'n3', noiDung: 'Chương 412, Khoản 332 (nguồn thu sử dụng đất 10%)' });
+  ns('c1', { stt: '(1)', parentId: 'g', noiDung: 'Đo đạc bản đồ địa chính', duToan: 100 }); ns('c2', { stt: '(2)', parentId: 'g', noiDung: 'Xây dựng cơ sở dữ liệu đất đai', duToan: 200 });
+  const it = (stt, noiDung, parent, isGroup, duToan) => ({ stt, noiDung, parent, isGroup, duToan: duToan || 0 }), old = S.all('ngansach');
+  const bieu = (a, b) => [it('3', 'Kinh phí không tự chủ', -1, true), it('3.4', 'Chương 412, Khoản 332', 0, true), it('(1)', a, 1, false, 100), it('(2)', b, 1, false, 200)];
+  assert.deepEqual(L.nsGhepDong(bieu('Đo đạc bản đồ địa chính', 'Xây dựng cơ sở dữ liệu đất đai'), old).map(r => r && r.id), ['n3', 'g', 'c1', 'c2']);
+  assert.equal(L.nsGhepDong([it('3', 'Kinh phí không tự chủ', -1, true), it('3.4', 'Chương 412, Khoản 332', 0, true), it('(1)', 'Trồng rừng thay thế', 1, false, 7), it('(2)', 'Mua sắm ô tô', 1, false, 8)], old)[1], null);
+});

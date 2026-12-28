@@ -330,6 +330,13 @@
       });
       if (best) lay(i, best);
     });
+    // Dòng tổng đổi tên ("Chương 412, Khoản 332 (nguồn thu…)" ↔ "Chương 412, Khoản 332"): cùng số thứ tự, cùng dòng cha và quá nửa dòng con cũ đã ghép
+    // vào chính nhóm này. Không ghép thì dòng tổng cũ mất hết dòng con, thành dòng chi tiết và bị cộng trùng.
+    items.forEach((it, i) => {
+      if (out[i] || !it.isGroup) return;
+      const cha = it.parent >= 0 ? out[it.parent] : null, con = new Set(items.map((x, j) => x.parent === i && out[j] ? out[j].id : '').filter(Boolean));
+      lay(i, old.find(r => { if (used.has(r.id) || !chaCu.has(r.id) || U.norm(r.stt) !== U.norm(it.stt) || (cha ? r.parentId !== cha.id : !!r.parentId)) return false; const c = old.filter(x => x.parentId === r.id); return c.filter(x => con.has(x.id)).length * 2 > c.length; }));
+    });
     return out;
   };
 
